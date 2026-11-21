@@ -14,6 +14,7 @@ inn, drives their casts and movement, and renders the real VFX, cast bars, tethe
 - Build: `dotnet build` from the repo root. The Dalamud SDK resolves from
   `%AppData%/XIVLauncher/addon/Hooks/dev/`.
 - The plugin can't run standalone: it only runs inside the game, loaded by Dalamud.
+- For a local Debug build, load `C:\AnomechRotation\AnomechJobs\AnoMech\bin\x64\Debug\AnoMech.dll` in Dalamud. Keep the matching manifest and dependencies alongside it.
 
 ## Tests
 
