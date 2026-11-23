@@ -38,6 +38,7 @@ public interface IBattleCharaProxy
     void NpcKnockback(Vector3 position, float rotation, float durationSeconds);
 
     float HitboxRadius { get; }
+    void SetHitboxRadius(float radius);
 
     // ── Model ────────────────────────────────────────────────────────────────
 
@@ -99,6 +100,8 @@ public interface IBattleCharaProxy
     // ── Effects ──────────────────────────────────────────────────────────────
 
     ushort GetTetherId(byte slot);
+
+    void PlayActorVfx(string path, bool nativeScale) { }
 
     // Frees the slot; the local player's proxy ignores it.
     void Despawn();

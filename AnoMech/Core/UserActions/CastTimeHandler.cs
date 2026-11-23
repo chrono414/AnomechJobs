@@ -15,7 +15,7 @@ namespace AnoMech.Core.UserActions;
 //    spells, weaponskills, items, Sprint, etc. all waste it. The one exception is a cast-time spell
 //    that Acceleration reduces to instant — then Acceleration is consumed and Dualcast is preserved.
 //    (Odd, but this is how the game behaves.)
-//  - Acceleration / Firestarter / Thunderhead — granted+consumed by the JobActions table.
+//  - JobActions clears spell-specific enablers. Black Mage grants its own procs.
 //
 // A press is handled when it happens: OnCastStart for a hard cast, OnAction for an instant one.
 // Dualcast is granted when a genuine RDM hard cast resolves, so never for an interrupted one. Runs
@@ -31,6 +31,7 @@ internal sealed class CastTimeHandler : IUserActionHandler
     private bool castGrantsDualcast;
 
     public void OnScenarioStart() => castAction = 0;
+    public void OnSessionEnd() => castAction = 0;
 
     public void OnCastStart(ActionType actionType, uint actionId)
     {
@@ -41,12 +42,15 @@ internal sealed class CastTimeHandler : IUserActionHandler
     public void OnCastInterrupted(ActionType actionType, uint actionId) => castAction = 0;
 
     public int? AdjustCastTime(ActionType actionType, uint actionId)
-        => actionType == ActionType.Action && Plugin.Game?.Player is { } player && player.HasStatus(DualcastStatus)
-           && IsCastTimeSpell(actionId) ? 0 : null;
+        => actionType == ActionType.Action && IsCastTimeSpell(actionId) && Plugin.Game?.Player is { } player &&
+           (player.HasStatus(DualcastStatus) || IsJobInstant(player, actionId)) ? 0 : null;
+
+    private static bool IsInstantByTrait(uint actionId)
+        => actionId is Foul or 16505 && (Plugin.ObjectTable.LocalPlayer?.Level ?? 0) >= (actionId == Foul ? 80 : 100);
 
     private static bool IsCastTimeSpell(uint actionId)
         => Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(actionId, out var row)
-           && row.ActionCategory.RowId == 2 && row.Cast100ms > 0 && actionId != Foul;
+           && row.ActionCategory.RowId == 2 && row.Cast100ms > 0 && !IsInstantByTrait(actionId);
 
     public void OnAction(ActionType actionType, uint actionId)
     {
@@ -84,7 +88,7 @@ internal sealed class CastTimeHandler : IUserActionHandler
             {
                 var cat = row.ActionCategory.RowId;
                 isAbility = cat == 4;
-                isCastTimeSpell = cat == 2 && row.Cast100ms > 0 && actionId != Foul;
+                isCastTimeSpell = cat == 2 && row.Cast100ms > 0 && !IsInstantByTrait(actionId);
             }
         }
         bool accelReduced = isCastTimeSpell && player.HasStatus(Acceleration) && actionId is 25855 or 25856 or 16526;
@@ -101,8 +105,8 @@ internal sealed class CastTimeHandler : IUserActionHandler
         // the priority, and a spell-specific status (Acceleration/Firestarter/Thunderhead) already took it.
         if (isCastTimeSpell && !dualcastConsumed && !SpellSpecific(player, actionId))
         {
-            if (player.HasStatus(TriplecastStatus)) player.AddStatus(TriplecastStatus, 0f, -1);
-            else if (player.HasStatus(SwiftcastStatus)) player.RemoveStatus(SwiftcastStatus);
+            if (player.HasStatus(SwiftcastStatus)) player.RemoveStatus(SwiftcastStatus);
+            else if (player.HasStatus(TriplecastStatus)) player.AddStatus(TriplecastStatus, 0f, -1);
         }
 
         return isCastTimeSpell && !dualcastConsumed && PlayerJob.Current == JobId.RedMage;
@@ -112,9 +116,19 @@ internal sealed class CastTimeHandler : IUserActionHandler
     // Verthunder III/Veraero III/Impact; Firestarter → Fire III; Thunderhead → the Thunder line).
     private static bool SpellSpecific(SimPlayer p, uint actionId)
     {
+        if (IsJobInstant(p, actionId)) return true;
         if (p.HasStatus(Acceleration) && actionId is 25855 or 25856 or 16526) return true;
         if (p.HasStatus(Firestarter) && actionId == 152) return true;
         if (p.HasStatus(Thunderhead) && actionId is 144 or 7447 or 153 or 7420 or 36986 or 36987) return true;
         return false;
     }
+
+    private static bool IsJobInstant(SimPlayer player, uint actionId) => PlayerJob.Current switch
+    {
+        JobId.Paladin => JobActionHandler.UsesDivineMight(actionId, player) || player.HasStatus(1368),
+        JobId.Reaper => actionId == 24386 && player.HasStatus(2845) || actionId == 24387 &&
+            !Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat],
+        JobId.Sage => Jobs.SageStateHandler.IsAugmentedSpell(actionId),
+        _ => false,
+    };
 }
