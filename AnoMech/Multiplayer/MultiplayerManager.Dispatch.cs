@@ -267,29 +267,25 @@ public sealed partial class MultiplayerManager
             {
                 var who = Session.NameOf(applied.PeerId);
                 if (Session.RoleOf(applied.PeerId) is not { } reporter) break;
-                var sprint = applied.StatusId == SprintHandler.SprintStatusId;
-                var knockbackImmunity = Mitigation.IsKnockbackImmunity(applied.StatusId);
-                if (!sprint && !knockbackImmunity && !Mitigation.ByStatusId.ContainsKey(applied.StatusId))
+                var selfOnly = applied.StatusId == JobActions.SprintStatus ||
+                               Mitigation.IsKnockbackImmunity(applied.StatusId);
+                if (!ReportedStatuses.Contains(applied.StatusId))
                 {
-                    DiagnosticLog.Warn($"[Multiplayer] Host: {who} reported role status {applied.StatusId}, which is no known mitigation -- dropping.");
+                    DiagnosticLog.Warn($"[Multiplayer] Host: {who} reported role status {applied.StatusId}, which the host doesn't act on -- dropping.");
                     break;
                 }
                 var duration = NetGuard.Clamp(applied.Duration, 0f, NetGuard.MaxMitigationSeconds);
                 foreach (var role in NetGuard.Cap(applied.Roles, 8).Where(Enum.IsDefined))
                 {
-                    if ((sprint || knockbackImmunity) && role != reporter) continue;
+                    if (selfOnly && role != reporter) continue;
                     if (Plugin.Game.World.Party.Get(role) is not { } member)
                     {
                         DiagnosticLog.Warn($"[Multiplayer] Host: {who} reported status {applied.StatusId} on role {role}, but that slot is empty -- dropping.");
                         continue;
                     }
-                    if (sprint) SprintHandler.Apply(member, duration);
-                    else
-                    {
-                        // A re-press replaces the status, as it does on the peer; AddStatus alone would stack it.
-                        member.RemoveStatus(applied.StatusId);
-                        member.AddStatusParam(applied.StatusId, applied.Param, duration);
-                    }
+                    // A re-press replaces the status, as it does on the peer; AddStatus alone would stack it.
+                    member.RemoveStatus(applied.StatusId);
+                    member.AddStatusParam(applied.StatusId, applied.Param, duration);
                     DiagnosticLog.Info($"[Multiplayer] Host: applied {who}'s reported status {applied.StatusId} (duration={duration:F1}) to role {role}.");
                 }
                 break;

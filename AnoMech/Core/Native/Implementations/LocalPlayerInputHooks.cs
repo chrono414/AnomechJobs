@@ -246,16 +246,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
 
     private void UpdateDetour(ActionManager* self)
     {
-#if DEBUG
-        var before = self->ActionQueued && PlayerActionTrace.Active ? PlayerActionTrace.Snapshot(self) : null;
-        var sequence = self->LastUsedActionSequence;
-        var queued = self->QueuedActionId;
-#endif
         updateHook.Original(self);
-#if DEBUG
-        if (before != null && (!self->ActionQueued || sequence != self->LastUsedActionSequence || queued != self->QueuedActionId))
-            PlayerActionTrace.Write($"Queue update before [{before}] after [{PlayerActionTrace.Snapshot(self)}]");
-#endif
         ScanAndLogActiveStatuses();
     }
 
@@ -265,17 +256,10 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
         // The hotbar presses the button's own id; what runs is what the button is adjusted to, which
         // the action itself can change (enchanted melee spending the mana its swap depends on).
         var ran = actionType == ActionType.Action ? self->GetAdjustedActionId(actionId) : actionId;
-#if DEBUG
-        var before = PlayerActionTrace.Active && actionType == ActionType.Action ? PlayerActionTrace.Snapshot(self) : null;
-#endif
         var beforeSequence = self->LastUsedActionSequence;
         var origin = Plugin.ObjectTable.LocalPlayer?.Position;
         var result = useActionHook.Original(self, actionType, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted);
         var afterSequence = self->LastUsedActionSequence;
-#if DEBUG
-        if (before != null)
-            PlayerActionTrace.Write($"UseAction raw={actionId} adjusted={ran} mode={mode} accepted={result} before [{before}] after [{PlayerActionTrace.Snapshot(self)}]");
-#endif
         if (result)
         {
             actionUsedSincePoll = true;
@@ -290,17 +274,10 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
     {
         var ran = actionType == ActionType.Action ? self->GetAdjustedActionId(actionId) : actionId;
         Vector3? executedLocation = location == null ? null : *location;
-#if DEBUG
-        var before = PlayerActionTrace.Active && actionType == ActionType.Action ? PlayerActionTrace.Snapshot(self) : null;
-#endif
         var beforeSequence = self->LastUsedActionSequence;
         var origin = Plugin.ObjectTable.LocalPlayer?.Position;
         var result = useActionLocationHook.Original(self, actionType, actionId, targetId, location, extraParam, a7);
         var afterSequence = self->LastUsedActionSequence;
-#if DEBUG
-        if (before != null)
-            PlayerActionTrace.Write($"UseActionLocation raw={actionId} adjusted={ran} accepted={result} before [{before}] after [{PlayerActionTrace.Snapshot(self)}]");
-#endif
         if (result)
         {
             actionUsedSincePoll = true;

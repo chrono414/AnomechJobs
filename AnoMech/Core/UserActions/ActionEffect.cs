@@ -1,6 +1,5 @@
 using System;
-using System.Collections.Generic;
-using AnoMech.Core.Game.Party;
+using System.Linq;
 using AnoMech.Core.Native.Implementations;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -58,20 +57,27 @@ internal sealed class StatusEffect(ushort statusId, float duration, int stacks =
     {
         ctx.Caster.RemoveStatus(statusId);
         ctx.Caster.AddStatusParam(statusId, stacks, duration);
-        if (ctx.Caster is ISimPartyMember member) HostReport.RoleStatus([member.Role], statusId, duration, stacks);
     }
 }
 
-// A peer runs no scenario logic: the host decides who lives, from the statuses on its own copy
-// of each character. Send statuses the host uses for survival or movement, plus visible Sprint.
-internal static class HostReport
+// Leaf: remove the first dispellable status (Status sheet CanDispel) from each friendly recipient.
+// The status is picked at the press and comes off 1.11s later, as the game's does.
+internal sealed class DispelEffect : IActionEffect
 {
-    public static bool IsReported(ushort statusId) => Mitigation.ByStatusId.ContainsKey(statusId) || statusId == SprintHandler.SprintStatusId || Mitigation.IsKnockbackImmunity(statusId);
+    private const float Delay = 1.11f;
 
-    public static void RoleStatus(IReadOnlyList<PartyRole> roles, ushort statusId, float duration, int stacks)
+    public void Apply(ActionContext ctx)
     {
-        if (IsReported(statusId))
-            Plugin.Multiplayer?.ReportAppliedRoleStatus(roles, statusId, duration, (ushort)stacks);
+        foreach (var member in ActionTargets.Friendly(ctx))
+            Dispel(member);
+    }
+
+    public static void Dispel(SimCharacter member)
+    {
+        if (member.ActiveStatuses.FirstOrDefault(s => Natives.Data.Status(s.StatusId) is { CanDispel: true }) is not { } status) return;
+        void Remove() => member.RemoveStatus(status.StatusId, status.SourceObject);
+        if (Plugin.Game is { } game) game.Events.Add(Delay, Remove);
+        else Remove();
     }
 }
 
@@ -80,16 +86,13 @@ internal sealed class TargetStatusEffect(ushort statusId, float duration, int st
 {
     public void Apply(ActionContext ctx)
     {
-        var roles = new List<PartyRole>();
         foreach (var member in radius is { } range ? ActionTargets.FriendlyWithin(ctx.Caster, range) : ActionTargets.Friendly(ctx))
         {
             if (incompatible != 0 && member.HasStatus(incompatible) ||
                 secondIncompatible != 0 && member.HasStatus(secondIncompatible)) continue;
             member.RemoveStatus(statusId);
             member.AddStatusParam(statusId, stacks, duration);
-            if (member is ISimPartyMember slot) roles.Add(slot.Role);
         }
-        HostReport.RoleStatus(roles, statusId, duration, stacks);
     }
 }
 
@@ -110,7 +113,6 @@ internal sealed class OwnedBarrierEffect(ushort statusId) : IActionEffect
 {
     public void Apply(ActionContext ctx)
     {
-        var roles = new List<PartyRole>();
         foreach (var target in ActionTargets.Friendly(ctx))
         {
             var owner = ctx.Caster.GameObjectId;
@@ -120,9 +122,15 @@ internal sealed class OwnedBarrierEffect(ushort statusId) : IActionEffect
                 target.RemoveStatus(Jobs.SageStateHandler.PrognosisBarrier, owner);
             target.RemoveStatus(statusId, owner);
             target.AddStatusParam(statusId, 0, 30f, owner);
-            if (target is ISimPartyMember member) roles.Add(member.Role);
         }
-        HostReport.RoleStatus(roles, statusId, 30f, 0);
+    }
+}
+
+internal sealed class ProvokeEffect : IActionEffect
+{
+    public void Apply(ActionContext ctx)
+    {
+        foreach (var enemy in ActionTargets.Hostile(ctx)) enemy.Provoke(ctx.Caster);
     }
 }
 
@@ -146,7 +154,6 @@ internal sealed class EnemyStatusEffect(ushort statusId, float duration, int sta
             enemy.RemoveStatus(statusId);
             enemy.AddStatusParam(statusId, stacks, duration);
         }
-        Plugin.Multiplayer?.ReportAppliedEnemyStatus(enemies, statusId, duration, (ushort)stacks);
     }
 }
 

@@ -53,8 +53,6 @@ public sealed class UmadP5FullScenario : IScenario
 
     public void Tick(float delta, float elapsed) => run?.Tick(delta);
     public void OnActionResolved(ActionResolved action) => run?.OnActionResolved(action);
-
-    public void RunInstanceEvents(SimWorld world) => new UmadP5FloodScenario().RunInstanceEvents(world);
 }
 
 internal sealed partial class UmadP5FullRun(SimWorld world, Func<SimEnemy?> boss, UmadP5FullStateOverrides overrides)

@@ -36,7 +36,6 @@ public sealed unsafe class UserActions : IUserActions
     private List<IUserActionHandler> CreateHandlers() =>
     [
         new ResetHandler(),
-        new SprintHandler(),
         new CastTimeHandler(),
         blackMage,
         new ManaHandler(),
@@ -55,6 +54,7 @@ public sealed unsafe class UserActions : IUserActions
         new SageStateHandler(),
         whiteMage,
         new NinjaStateHandler(),
+        new BardStateHandler(),
         new ActionEffectHandler(),
         timedGauges,
         new CastInterruptHandler(),
@@ -176,10 +176,6 @@ public sealed unsafe class UserActions : IUserActions
         var am = ActionManager.Instance();
         if (am == null) return;
         var (actionType, actionId, targetId, _, seq) = action;
-#if DEBUG
-        if (actionType == ActionType.Action && PlayerActionTrace.Active)
-            PlayerActionTrace.Write($"Dispatch action={actionId} previousSeq={processedSeq} duplicate={seq == processedSeq} [{PlayerActionTrace.Snapshot(am)}]");
-#endif
         if (seq == processedSeq) return; // queued press / re-entrant fire â€” already handled
         processedSeq = seq;
 

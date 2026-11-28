@@ -4,6 +4,10 @@ How completely the `UserActions` module resolves each job's **client-observable,
 behaviour (job gauges, status grants/procs, combo advancement, button swaps, cast interrupts).
 Outgoing player damage and healing numbers are out of scope. Some defensive statuses feed the sim's incoming-hit survival check.
 
+Sprint, Arm's Length, Surecast, and Provoke resolve even when job simulation is off. The shared
+action table also resolves Esuna and the Warden's Paean. Multiplayer reports mitigation when the
+status is applied, including the White Mage Temperance aura.
+
 Two layers resolve a player's own actions client-side:
 - **Data table** (`JobActions.cs`) — per-action scalar gauge writes, status grants, linear-combo
   gates, proc chances, status clears, gauge spends (`CostGauges`, keyed on `(job, costType)`), and
@@ -29,7 +33,7 @@ doesn't work. Marks: ✅ works · ⚠️ partial · ❌ not simulated · ➖ not
 | VPR | Twinfang/Twinblood reciprocal venom grants; Ready-to-Reawaken over-charges SO |
 | RDM | unbalanced-mana coupling; Magicked Swordplay free-cast |
 | PLD | Holy Spirit/Circle double-consume Divine Might + a Requiescat stack |
-| SGE | Addersting never generated (Toxikon unusable); Eukrasia gauge byte unwritten |
+| SGE | Shield-break Addersting generation is partial. Unlimited Toxikon is available in Job Settings. |
 | WHM | none (fully simulated) |
 | SAM | Meditate's channeled Meditation/Kenki build; Hagakure adds no Kenki |
 | WAR | Lv96 Burgeoning Fury → Wrathful → Primal Wrath chain; Defiance icon |
@@ -44,10 +48,8 @@ doesn't work. Marks: ✅ works · ⚠️ partial · ❌ not simulated · ➖ not
 
 ## Recurring open gaps
 
-- **Spender gauges with no in-sim generation** — SGE Addersting, BRD Soul Voice/Repertoire. These
-  can't be generated in a solo sim at all (SGE Addersting = barrier absorption; RPR Plentiful Harvest
-  needs Immortal Sacrifice = party mechanic), so their spenders sit at 0. RPR Void/Lemure Shroud, MNK
-  Chakra, SAM Meditation, and VPR Anguine Tribute are now generated/spent in-sim.
+- **Party-dependent resources** - SGE Addersting depends on barrier absorption. RPR Plentiful Harvest
+  depends on party members contributing Sacrifice stacks.
 - **Cast-time enablers** — Swiftcast (all casters/healers), BLM Triplecast, and RDM Acceleration are
   granted and consumed by `CastTimeHandler`; cast time is client-side, so the granted status makes the
   next cast instant. One enabler is consumed per spell in priority order Acceleration → Dualcast →
@@ -55,8 +57,8 @@ doesn't work. Marks: ✅ works · ⚠️ partial · ❌ not simulated · ➖ not
   client ignores a granted Dualcast status for cast time, so `CastTimeHandler` answers the client's
   cast-time query (`GetAdjustedCastTime`) with 0 for the next spell itself. Duration cast-time
   reductions use native statuses. Black Mage's Circle of Power follows the player’s position relative to Ley Lines.
-- **Healer utility gates** — SGE Eukrasia gauge byte: a swap/gate chain whose defining gauge isn't set.
-  (SCH Seraphism, WHM Divine Caress, and AST Neutral Sect / Earthly Star / Macrocosmos are now wired.)
+- **Healer utility gates** - The Sage handler synchronizes the Eukrasia gauge with its status.
+  SCH Seraphism, WHM Divine Caress, and AST Neutral Sect / Earthly Star / Macrocosmos are also wired.
 - **NIN mudras are tracked by the plugin** — the native Ten/Chi/Jin → Ninjutsu selector reads an
   internal ordered-sequence value FFXIVClientStructs never exposes, so `NinjaStateHandler` keeps the
   sequence and answers the client's action-id query (`GetAdjustedActionId`) with the jutsu.

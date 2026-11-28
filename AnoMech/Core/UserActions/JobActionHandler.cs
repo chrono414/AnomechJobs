@@ -1,4 +1,5 @@
 using System;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
@@ -10,11 +11,19 @@ internal sealed class JobActionHandler : IUserActionHandler
 {
     private readonly Random rng = new();
 
+    public bool RunsWhenDisabled => true;
+
     public void OnAction(ActionType actionType, uint actionId, ulong targetId)
     {
         if (actionType != ActionType.Action) return;
         var player = Plugin.Game?.Player;
         if (player == null) return;
+
+        if (!Natives.UserActions.Enabled)
+        {
+            JobActions.ApplyEffects(player, actionId, targetId, rng);
+            return;
+        }
 
         var earnsFury = PlayerJob.Level >= 96 && actionId is 3549 or 3550 && player.HasStatus(1177);
         var waiver = GaugeCostWaiver(actionId);

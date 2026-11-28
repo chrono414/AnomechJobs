@@ -322,15 +322,7 @@ internal sealed unsafe class BattleCharaProxy : IBattleCharaProxy
                 };
         }
         var position = effect.Position;
-#if DEBUG
-        var manager = effect.SourceSequence != 0 && PlayerActionTrace.Active ? ActionManager.Instance() : null;
-        var before = manager != null ? PlayerActionTrace.Snapshot(manager) : null;
-#endif
         ActionEffectHandler.Receive(obj->GetGameObjectId().ObjectId, (Character*)obj, &position, &header, targetEffects, targetIds);
-#if DEBUG
-        if (before != null)
-            PlayerActionTrace.Write($"Reply action={effect.ActionId} sourceSeq={effect.SourceSequence} sentLock={effect.AnimationLock * 1000:F0}ms before [{before}] after [{PlayerActionTrace.Snapshot(manager)}] {PlayerActionTrace.BlackMageState()}");
-#endif
         return sequence;
     }
 

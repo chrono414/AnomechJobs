@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnoMech.Core.Native.Implementations;
+using AnoMech.Core.Native.Interfaces;
 using Dalamud.Game.ClientState.Conditions;
 using AnoMech.Core.SimObjects;
 using AnoMech.Core.UserActions.Jobs;
@@ -268,8 +270,19 @@ internal static unsafe class JobActions
         new(JobId.DarkKnight, DrkDeliriumStep, 30f, decay: true),  // Scarlet Delirium route: safety reset if abandoned mid-combo
     ];
 
+    public const uint Sprint = 3, ArmsLength = 7548, Surecast = 7559, Provoke = 7533;
+    public const ushort SprintStatus = 50;
+
+    // Resolved even with the module off: they change how a mechanic plays out, not just a rotation.
+    private static readonly HashSet<uint> AlwaysResolved = [Sprint, ArmsLength, Surecast, Provoke];
+
     private static readonly Dictionary<uint, IActionEffect[]> Actions = new()
     {
+        [Sprint] = [Status(SprintStatus, 10f, 30)],
+        [Provoke] = [new ProvokeEffect()],
+        [7568] = [new DispelEffect()],  // Esuna
+        [3561] = [new DispelEffect()],  // The Warden's Paean
+
         // GNB
         [16145] = [Combo(Gauge(GnbCartridge, 1)), Gauge(GnbComboStep, -2)],   // Solid Barrel (+ breaks Gnashing Fang)
         [16149] = [Combo(Gauge(GnbCartridge, 1)), Gauge(GnbComboStep, -2)],   // Demon Slaughter (+ breaks)
@@ -300,12 +313,12 @@ internal static unsafe class JobActions
         // Tank role
         [7531] = [Status(1191, 20f)],   // Rampart
         [7535] = [new BelowLevelEffect(98, EnemyStatus(1193, 10f)), AtLevel(98, EnemyStatus(1193, 15f))],
-        [7548] = [Status(Mitigation.ArmsLengthStatusId, 6f)],
+        [ArmsLength] = [Status(Mitigation.ArmsLengthStatusId, 6f)],
         [7549] = [new BelowLevelEffect(98, EnemyStatus(Mitigation.FeintStatusId, 10f)),
             AtLevel(98, EnemyStatus(Mitigation.FeintStatusId, 15f))],   // Reprisal
 
         // Caster and healer role
-        [7559] = [Status(Mitigation.SurecastStatusId, 6f)], // Surecast
+        [Surecast] = [Status(Mitigation.SurecastStatusId, 6f)], // Surecast
         [7562] = [Status(LucidDreamingStatusId, 21f)],     // Lucid Dreaming
         [7560] = [new AddleEffect()],
 
@@ -776,9 +789,28 @@ internal static unsafe class JobActions
 
     public static void ApplyEffects(SimCharacter caster, uint actionId, ulong targetId, System.Random rng)
     {
+        if (!Natives.UserActions.Enabled && !AlwaysResolved.Contains(actionId)) return;
+        if (LimitBreakHandler.IsLimitBreak(actionId) && Plugin.Game?.World.Party is { } party)
+            LimitBreakHandler.Resolve(party, caster, actionId);
         if (!Actions.TryGetValue(actionId, out var effects)) return;
         var ctx = new ActionContext(actionId, targetId, caster, rng);
         foreach (var effect in effects) effect.Apply(ctx);
+    }
+
+    // Only the cleanse the action makes, for a copy of the world that holds the statuses but
+    // didn't see the rest of the press.
+    public static void ApplyDispel(SimCharacter caster, uint actionId, ulong targetId)
+        => ApplyOnly<DispelEffect>(caster, actionId, targetId);
+
+    // Only the provoke, for the copy of the world whose enemies run the fight.
+    public static void ApplyProvoke(SimCharacter caster, uint actionId, ulong targetId)
+        => ApplyOnly<ProvokeEffect>(caster, actionId, targetId);
+
+    private static void ApplyOnly<T>(SimCharacter caster, uint actionId, ulong targetId) where T : IActionEffect
+    {
+        if (!Actions.TryGetValue(actionId, out var effects)) return;
+        var ctx = new ActionContext(actionId, targetId, caster, System.Random.Shared);
+        foreach (var effect in effects.OfType<T>()) effect.Apply(ctx);
     }
 
     public static void ApplyAutoAttack(SimCharacter caster, uint actionId, ulong targetId, System.Random rng)

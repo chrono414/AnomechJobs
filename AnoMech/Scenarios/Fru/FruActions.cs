@@ -87,7 +87,7 @@ public static class FruActions
     public static readonly EnemyAction HeavenlyStrike = new(ActionId.HeavenlyStrike)
     {
         Cast = new() { AnimationLock = 3.1f },
-        Effects = [Damage(), Knockback(KnockbackId.HeavenlyStrike, knockbackDelay: 0.78f, resistible: true)],
+        Effects = [Damage(), Knockback(KnockbackId.HeavenlyStrike, knockbackDelay: 0.78f, ignoresKbi: false)],
         Timing = new() { DamageDelay = 0.9f },
     };
 
@@ -374,7 +374,7 @@ public static class FruActions
     {
         Cast = new() { AnimationLock = 2.8f },
         Effects = [Damage(VulnerableTo(StatusId.PhysicalVulnerabilityUp, requiredMitigation: 1f), TankBuster)],
-        Timing = new() { DamageDelay = 1.16f },
+        Timing = new() { DamageDelay = 1.30f },
     };
 
     public static readonly EnemyAction AkhMornUsurperHit = new(ActionId.AkhMornUsurperHit)
@@ -492,7 +492,7 @@ public static class FruActions
                     ApplyStatus(StatusId.MagicVulnerabilityUp, 6f, delayToEffectResult: true)
             ),
             OnBehindFront(4, Damage()),
-            Knockback(KnockbackId.HallowedWings, knockbackDelay: 1.36f, resistible: true)
+            Knockback(KnockbackId.HallowedWings, 1.36f, ignoresKbi: false)
         ],
         Timing = new() { DamageDelay = 1.8f },
     };

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using AnoMech.Core.Game;
-using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -128,7 +127,6 @@ internal sealed class WhiteMageStateHandler : IUserActionHandler
     private static void RefreshTemperance(SimPlayer player)
     {
         const float duration = 5f;
-        var affected = new List<PartyRole>();
         foreach (var member in ActionTargets.FriendlyWithin(player, 50f))
         {
             if (member.Dead) continue;
@@ -136,9 +134,7 @@ internal sealed class WhiteMageStateHandler : IUserActionHandler
             if (status is { RemainingTime: > 2f }) continue;
             member.RemoveStatus(TemperanceMitigation);
             member.AddStatusParam(TemperanceMitigation, 0, duration).ShownAsFrom(player);
-            if (member is ISimPartyMember partyMember) affected.Add(partyMember.Role);
         }
-        if (affected.Count > 0) HostReport.RoleStatus(affected, TemperanceMitigation, duration, 0);
     }
 
     internal void OnStatusExpired(SimCharacter target, ushort statusId)

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using AnoMech.Scenarios.Dummies;
+using AnoMech.Scenarios.Dsr.P3Nidhogg;
 using AnoMech.Scenarios.Fru.P2DiamondDust;
 using AnoMech.Scenarios.Fru.P2LightRampant;
 using AnoMech.Scenarios.Fru.P3Apocalypse;
@@ -9,6 +10,8 @@ using AnoMech.Scenarios.Fru.P4CrystallizeTime;
 using AnoMech.Scenarios.Fru.P4DarklitDragonsong;
 using AnoMech.Scenarios.Fru.P5FulgentBlade;
 using AnoMech.Scenarios.Fru.P5ParadiseRegained;
+using AnoMech.Scenarios.Tea.I1LimitCut;
+using AnoMech.Scenarios.Tea.P3Wormhole;
 using AnoMech.Scenarios.Top.P2PartySynergy;
 using AnoMech.Scenarios.Top.P5Delta;
 using AnoMech.Scenarios.Top.P5Omega;
@@ -23,9 +26,11 @@ using AnoMech.Scenarios.Umad.P3LimitCut;
 using AnoMech.Scenarios.Umad.P4KefkaSays;
 using AnoMech.Scenarios.Umad.P5Celestriad;
 using AnoMech.Scenarios.Umad.P5Exaflares;
+using AnoMech.Scenarios.Umad.P5Flood;
 using AnoMech.Scenarios.Umad.P5Full;
 using AnoMech.Scenarios.Umad.P5Maddening;
-using AnoMech.Scenarios.Umad.P5Flood;
+using AnoMech.Scenarios.Uwu.P3TitanGaols;
+using AnoMech.Scenarios.Uwu.UltimateAnnihilation;
 using AnoMech.Scenarios.Uwu.UltimatePredation;
 using AnoMech.Scenarios.Uwu.UltimateSuppression;
 
@@ -53,8 +58,6 @@ public sealed class ScenarioCatalog
         new UmadP5FloodScenario(),
         new UmadP5CelestriadScenario(),
         new UmadP5ExaflaresScenario(),
-        new UmadP5MaddeningScenario(),
-        new UmadP5FullScenario(),
         new UmadP5ForsakenNull(),
         new FruP2DiamondDustScenario(),
         new FruP2LightRampantScenario(),
@@ -69,9 +72,16 @@ public sealed class ScenarioCatalog
         new TopP5SigmaScenario(),
         new TopP5OmegaScenario(),
         new TopP6WaveCannon2Scenario(),
+        new DsrP3NidhoggScenario(),
+        new TeaI1LimitCutScenario(),
+        new TeaP3WormholeScenario(),
+        new UwuP3TitanGaolsScenario(),
         new UltimatePredationScenario(),
+        new UltimateAnnihilationScenario(),
         new UltimateSuppressionScenario(),
         new UcobP5ExaflaresScenario(),
+        new UmadP5MaddeningScenario(),
+        new UmadP5FullScenario(),
         new Level100DummyScenario(),
     ]);
 }
