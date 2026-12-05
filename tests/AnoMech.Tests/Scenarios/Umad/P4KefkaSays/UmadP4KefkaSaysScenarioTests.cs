@@ -1,4 +1,5 @@
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Umad.P4KefkaSays;
 using static AnoMech.Core.Game.Party.PartyRole;
@@ -14,21 +15,21 @@ namespace AnoMech.Tests;
 // R C M1 M2, Wave3 = role order, all wounds Black. Exdeath 1 real, 2 lying, 3 and 4 real; Inferno
 // first, both Chaos casts real; Neo Exdeath north, White Antilight west.
 //
-//   15.72 30.64 45.78 115.33  Mystery cones and lines; 79.15 lines only, 97.11 cones only.
-//   62.90  Edge of Death down x=0. Beyond Death on MT RH M1 R, east at (7.6,1) under the Black
-//          Antilight; Allagan Field on OT SH M2 C, west at (-8,0) under the White. 66.34 an
+//   23.59 38.51 53.65 123.20  Mystery cones and lines; 87.02 lines only, 104.98 cones only.
+//   70.77  Edge of Death down x=0. Beyond Death on MT RH M1 R, east at (7.6,1) under the Black
+//          Antilight; Allagan Field on OT SH M2 C, west at (-8,0) under the White. 74.21 an
 //          uncleansed Beyond Death kills.
-//   71.28  C's Acceleration Bomb (lying); 71.36 MT's (real).
-//   71.38  Wave 1 (true): Death Wave on SH stacked N (0,-12) with MT OT, Death Bolt on RH alone
+//   79.15  C's Acceleration Bomb (lying); 79.23 MT's (real).
+//   79.25  Wave 1 (true): Death Wave on SH stacked N (0,-12) with MT OT, Death Bolt on RH alone
 //          W (-12,0); Wave on C stacked S (0,12) with M1 M2, Bolt on R alone E (12,0).
-//   80.49  Death Shriek (true, look away) from MT (2.9,-1.1) and M1 (-1.1,2.9); the rest line up
+//   88.36  Death Shriek (true, look away) from MT (2.9,-1.1) and M1 (-1.1,2.9); the rest line up
 //          on that diagonal, C furthest SW at (-6.5,8.3).
-//   87.28  Stray Flames baits lock on the party stacked in the middle; the chariots land 92.06
+//   95.15  Stray Flames baits lock on the party stacked in the middle; the chariots land 99.93
 //          with everyone out at r=11, MT at (0,11).
-//   96.49  Wave 2 (lying): Death Bolt on MT stacked N (0.8,-12) with SH RH, Death Wave on OT
+//   104.36  Wave 2 (lying): Death Bolt on MT stacked N (0.8,-12) with SH RH, Death Wave on OT
 //          alone W (-12.2,1.1); Bolt on M1 stacked S with R C, Wave on M2 alone E (12.1,-1.2).
-//  104.39  Death Shriek (lying, look at) from RH (0,-1.4) and R (0,1.4); C at (1.2,6.9).
-//  109.98  Stray Spray baits lock in the middle; the donuts land 114.77 with the party at (4.1,-1.6).
+//  112.26  Death Shriek (lying, look at) from RH (0,-1.4) and R (0,1.4); C at (1.2,6.9).
+//  117.85  Stray Spray baits lock in the middle; the donuts land 122.64 with the party at (4.1,-1.6).
 //
 // A run pauses 5s after its first death.
 public class UmadP4KefkaSaysScenarioTests
@@ -37,6 +38,36 @@ public class UmadP4KefkaSaysScenarioTests
     private const float FacingSouth = 0f;
     private const float FacingNorthEast = 3f * MathF.PI / 4f;
     private const float FacingSouthWest = -MathF.PI / 4f;
+
+    [TestCase(0)]
+    [TestCase(1)]
+    public void OpeningAndEnragePreserveTheFullTargetableWindow(int strat)
+    {
+        var targetability = new List<(float Time, bool Targetable)>();
+        float? opener = null;
+        float? enrage = null;
+        var run = ScenarioRun.Execute(typeof(UmadP4KefkaSaysScenario), strat, 0, new ScenarioRunOptions
+        {
+            Overrides = o => Pin((UmadP4KefkaSaysStateOverrides)o),
+            Probe = p =>
+            {
+                var kefka = p.World.Children.OfType<SimEnemy>()
+                    .SingleOrDefault(e => e.BNpcBaseId == global::AnoMech.Scenarios.Umad.UmadConstants.BNpcBaseId.Kefka);
+                if (kefka == null) return;
+                if (targetability.Count == 0 || targetability[^1].Targetable != kefka.Targetable)
+                    targetability.Add((p.Time, kefka.Targetable));
+                if (kefka.IsCasting && kefka.CastActionId == ActionId.KefkaSays) opener ??= p.Time;
+                if (kefka.IsCasting && kefka.CastActionId == ActionId.LightOfJudgment_Enrage) enrage ??= p.Time;
+            },
+        });
+
+        Assert.That(run.Passed, run.ToString);
+        Assert.That(targetability.Select(t => t.Targetable), Is.EqualTo(new[] { false, true, false }));
+        Assert.That(targetability[1].Time, Is.InRange(4.10f, 4.25f));
+        Assert.That(targetability[2].Time - targetability[1].Time, Is.InRange(123.44f, 123.81f));
+        Assert.That(opener, Is.InRange(9.25f, 9.40f));
+        Assert.That(enrage, Is.InRange(127.70f, 128.10f));
+    }
 
     internal static void Pin(UmadP4KefkaSaysStateOverrides o)
     {
@@ -73,22 +104,22 @@ public class UmadP4KefkaSaysScenarioTests
             });
 
     // (4,4) is in the SE cone and between the Thunder bands.
-    [TestCase(15.72f, ActionId.BlizzardIIIBlowout_Real)]
-    [TestCase(30.64f, ActionId.BlizzardIIIBlowout_FakeAnim)]
-    [TestCase(45.78f, ActionId.BlizzardIIIBlowout_Real)]
-    [TestCase(97.11f, ActionId.BlizzardIIIBlowout_FakeAnim)]
-    [TestCase(115.33f, ActionId.BlizzardIIIBlowout_Real)]
+    [TestCase(23.59f, ActionId.BlizzardIIIBlowout_Real)]
+    [TestCase(38.51f, ActionId.BlizzardIIIBlowout_FakeAnim)]
+    [TestCase(53.65f, ActionId.BlizzardIIIBlowout_Real)]
+    [TestCase(104.98f, ActionId.BlizzardIIIBlowout_FakeAnim)]
+    [TestCase(123.20f, ActionId.BlizzardIIIBlowout_Real)]
     public void StandingInBlizzardConeDies(float hit, uint cone)
         => KefkaSays(CasterDps)
             .TeleportAt(hit - 0.3f, to: new(4, 4))
             .ShouldKill(cone, CasterDps);
 
     // (3,-6) is in a Thunder band and between the cones.
-    [TestCase(15.72f, ActionId.ThrummingThunderIII_FakeAnim)]
-    [TestCase(30.64f, ActionId.ThrummingThunderIII_Real)]
-    [TestCase(45.78f, ActionId.ThrummingThunderIII_FakeAnim)]
-    [TestCase(79.15f, ActionId.ThrummingThunderIII_Real)]
-    [TestCase(115.33f, ActionId.ThrummingThunderIII_FakeAnim)]
+    [TestCase(23.59f, ActionId.ThrummingThunderIII_FakeAnim)]
+    [TestCase(38.51f, ActionId.ThrummingThunderIII_Real)]
+    [TestCase(53.65f, ActionId.ThrummingThunderIII_FakeAnim)]
+    [TestCase(87.02f, ActionId.ThrummingThunderIII_Real)]
+    [TestCase(123.20f, ActionId.ThrummingThunderIII_FakeAnim)]
     public void StandingInThunderLineDies(float hit, uint line)
         => KefkaSays(CasterDps)
             .TeleportAt(hit - 0.3f, to: new(3, -6))
@@ -97,7 +128,7 @@ public class UmadP4KefkaSaysScenarioTests
     [Test]
     public void StandingOnEdgeOfDeathDies()
         => KefkaSays(MainTank)
-            .TeleportAt(62.4f, to: new(0, 1))
+            .TeleportAt(70.27f, to: new(0, 1))
             .ShouldKill(ActionId.EdgeOfDeath, MainTank);
 
     // MT holds Beyond Death, OT Allagan Field. A lying Exdeath 3 swaps both the debuff and the Wound
@@ -113,7 +144,7 @@ public class UmadP4KefkaSaysScenarioTests
     [TestCase(false, false, OffTank, true, -8f)]
     public void BeyondDeathOutsideItsWoundColourDies(bool debuffsReal, bool floodReal, PartyRole holder, bool whiteWound, float x)
         => KefkaSays(holder, o => Antilights(o, debuffsReal, floodReal, holder, whiteWound))
-            .TeleportAt(62.4f, to: new(x, 1))
+            .TeleportAt(70.27f, to: new(x, 1))
             .ShouldDieOfStatus(debuffsReal ? StatusId.BeyondDeath : StatusId.AllaganField, holder);
 
     [TestCase(true, true, OffTank, false, 8f, ActionId.BlackAntilight)]
@@ -126,7 +157,7 @@ public class UmadP4KefkaSaysScenarioTests
     [TestCase(false, false, MainTank, true, 8f, ActionId.BlackAntilight)]
     public void AllaganFieldInItsWoundColourWipes(bool debuffsReal, bool floodReal, PartyRole holder, bool whiteWound, float x, uint antilight)
         => KefkaSays(holder, o => Antilights(o, debuffsReal, floodReal, holder, whiteWound))
-            .TeleportAt(62.4f, to: new(x, 1))
+            .TeleportAt(70.27f, to: new(x, 1))
             .ShouldKill(antilight, holder)
             .ShouldKill(ActionId.DeathSurge, AllBut(holder));
 
@@ -137,32 +168,32 @@ public class UmadP4KefkaSaysScenarioTests
         o.Wounds![Array.IndexOf(o.Wave3!, holder)] = whiteWound;
     }
 
-    [TestCase(70.9f, OffTank, ActionId.DeathWave, MainTank, ShieldHealer)]
-    [TestCase(96.0f, ShieldHealer, ActionId.DeathBolt_Lie, MainTank, RegenHealer)]
+    [TestCase(78.77f, OffTank, ActionId.DeathWave, MainTank, ShieldHealer)]
+    [TestCase(103.87f, ShieldHealer, ActionId.DeathBolt_Lie, MainTank, RegenHealer)]
     public void LeavingElementStackKillsStackers(float at, PartyRole leaver, uint stack, params PartyRole[] stackers)
         => KefkaSays(leaver)
             .TeleportAt(at, to: new(0, 0))
             .ShouldKill(stack, stackers);
 
     // The solo's own hit applies the vuln; the stack's hit, resolving after it, kills.
-    [TestCase(70.9f, RegenHealer, 0f, -12f, ActionId.DeathWave)]
-    [TestCase(96.0f, OffTank, 0.8f, -12f, ActionId.DeathWave_Lie)]
+    [TestCase(78.77f, RegenHealer, 0f, -12f, ActionId.DeathWave)]
+    [TestCase(103.87f, OffTank, 0.8f, -12f, ActionId.DeathWave_Lie)]
     public void SoloMarkerJoiningStackKillsStack(float at, PartyRole solo, float x, float z, uint killer)
         => KefkaSays(solo)
             .TeleportAt(at, to: new(x, z))
             .ShouldKill(killer, MainTank, OffTank, RegenHealer, ShieldHealer);
 
-    [TestCase(70.9f, RegenHealer, 12f, 0f, ActionId.DeathBolt, PhysRangedDps)]
-    [TestCase(96.0f, OffTank, 12.1f, -1.2f, ActionId.DeathWave_Lie, MeleeDpsB)]
+    [TestCase(78.77f, RegenHealer, 12f, 0f, ActionId.DeathBolt, PhysRangedDps)]
+    [TestCase(103.87f, OffTank, 12.1f, -1.2f, ActionId.DeathWave_Lie, MeleeDpsB)]
     public void TwoSoloMarkersTogetherKillBoth(float at, PartyRole solo, float x, float z, uint marker, PartyRole otherSolo)
         => KefkaSays(solo)
             .TeleportAt(at, to: new(x, z))
             .ShouldKill(marker, solo, otherSolo);
 
     // Wave 2 lies, so MT's Bolt is the one that needs three. A bot carries the stack marker: a
-    // player SH standing on the solo spot dies first to their own lying Acceleration Bomb at 71.28.
-    [TestCase(70.9f, ShieldHealer, -12f, 0f, ActionId.DeathWave, RegenHealer)]
-    [TestCase(96.0f, MainTank, -12.2f, 1.1f, ActionId.DeathBolt_Lie, OffTank)]
+    // player SH standing on the solo spot dies first to their own lying Acceleration Bomb at 79.15.
+    [TestCase(78.77f, ShieldHealer, -12f, 0f, ActionId.DeathWave, RegenHealer)]
+    [TestCase(103.87f, MainTank, -12.2f, 1.1f, ActionId.DeathBolt_Lie, OffTank)]
     public void StackMarkerOnSoloSpotKillsBoth(float at, PartyRole stackMarker, float x, float z, uint marker, PartyRole solo)
         => KefkaSays(solo)
             .MoveBotAt(at, stackMarker, to: new(x, z))
@@ -173,7 +204,7 @@ public class UmadP4KefkaSaysScenarioTests
     [TestCase(false, FacingSouthWest)]
     public void FirstDeathShriekFacingWrongWayDies(bool real, float facing)
         => KefkaSays(CasterDps, o => o.ExdeathCast1Real = real)
-            .TeleportAt(80.2f, to: new(-6.5f, 8.3f), facing: facing)
+            .TeleportAt(88.07f, to: new(-6.5f, 8.3f), facing: facing)
             .ShouldKill(real ? ActionId.DeathShriek : ActionId.DeathShriek_Lie, CasterDps);
 
     // C stands south of both sources.
@@ -181,14 +212,14 @@ public class UmadP4KefkaSaysScenarioTests
     [TestCase(false, FacingSouth)]
     public void SecondDeathShriekFacingWrongWayDies(bool real, float facing)
         => KefkaSays(CasterDps, o => o.ExdeathCast2 = real ? ExdeathCast2Mode.Real : ExdeathCast2Mode.Fake)
-            .TeleportAt(104.1f, to: new(1.2f, 6.9f), facing: facing)
+            .TeleportAt(111.97f, to: new(1.2f, 6.9f), facing: facing)
             .ShouldKill(real ? ActionId.DeathShriek : ActionId.DeathShriek_Lie, CasterDps);
 
     [TestCase(true, 0f, 0f, ActionId.StrayFlames_Chariot)]
     [TestCase(false, 0f, 10f, ActionId.StrayFlames_Donut)]
     public void IgnoringStrayFlamesShapeDies(bool real, float x, float z, uint shape)
         => KefkaSays(CasterDps, o => o.ChaosCast1Real = real)
-            .TeleportAt(91.8f, to: new(x, z))
+            .TeleportAt(99.67f, to: new(x, z))
             .ShouldKill(shape, CasterDps);
 
     // (-3,10) clears the last Mystery's cones and lines, so only the donut can kill there.
@@ -196,26 +227,26 @@ public class UmadP4KefkaSaysScenarioTests
     [TestCase(false, 0f, 0f, ActionId.StraySpray_Chariot)]
     public void IgnoringStraySprayShapeDies(bool real, float x, float z, uint shape)
         => KefkaSays(CasterDps, o => o.ChaosCast2Real = real)
-            .TeleportAt(114.5f, to: new(x, z))
+            .TeleportAt(122.37f, to: new(x, z))
             .ShouldKill(shape, CasterDps);
 
     [Test]
     public void BaitingStrayFlamesOnARunOutSpotKillsTheRunner()
         => KefkaSays(CasterDps)
-            .TeleportAt(87.0f, to: new(0, 11))
+            .TeleportAt(94.87f, to: new(0, 11))
             .ShouldKill(ActionId.StrayFlames_Chariot, CasterDps, MainTank);
 
     [Test]
     public void MovingThroughRealAccelerationBombDies()
         => KefkaSays(MainTank)
-            .FreezeAt(70.9f)
-            .At(71.1f, p => p.HoldMovementInput())
+            .FreezeAt(78.77f)
+            .At(78.97f, p => p.HoldMovementInput())
             .ShouldKill(ActionId.DeathBomb, MainTank);
 
     [Test]
     public void StandingStillThroughLyingAccelerationBombDies()
         => KefkaSays(MainTank, o => o.ExdeathCast1Real = false)
-            .FreezeAt(70.9f)
+            .FreezeAt(78.77f)
             .ShouldKill(ActionId.DeathBomb, MainTank);
 
     [Test]

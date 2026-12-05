@@ -306,6 +306,13 @@ public abstract class SimCharacter : ISimObject, IPositioned
 
     internal void SetMana(uint mana) => SendStatusList(Proxy?.Health ?? 0, mana);
 
+    internal void HealFraction(float fraction)
+    {
+        if (Dead || Proxy is not { } chara || chara.Health >= chara.MaxHealth) return;
+        var healing = (uint)MathF.Round(chara.MaxHealth * fraction);
+        SendStatusList(chara.Health + Math.Min(healing, chara.MaxHealth - chara.Health), chara.Mana);
+    }
+
     private void SendStatusList(uint health, uint mana)
     {
         statusListChanged = false;

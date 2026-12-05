@@ -228,7 +228,7 @@ internal static unsafe class JobActions
     // Extra scalar gauges: some are spender-only (ApplyCost targets, no in-sim generation yet, so
     // cost no-ops at 0); DncEsprit / PctPalette / PctPaint / BlmPolyglot below now also generate.
     private static readonly ResourceGauge MnkChakra = new() { Read = jgm => jgm->Monk.Chakra, Write = (jgm, v) => jgm->Monk.Chakra = (byte)v, Max = 5 };
-    private static readonly ResourceGauge DncEsprit = new() { Read = jgm => jgm->Dancer.Esprit, Write = (jgm, v) => jgm->Dancer.Esprit = (byte)v, Max = 100 };
+    internal static readonly ResourceGauge DncEsprit = new() { Read = jgm => jgm->Dancer.Esprit, Write = (jgm, v) => jgm->Dancer.Esprit = (byte)v, Max = 100 };
     private static readonly ResourceGauge BrdSoulVoice = new() { Read = jgm => jgm->Bard.SoulVoice, Write = (jgm, v) => jgm->Bard.SoulVoice = (byte)v, Max = 100 };
     private static readonly ResourceGauge SamMeditation = new() { Read = jgm => jgm->Samurai.MeditationStacks, Write = (jgm, v) => jgm->Samurai.MeditationStacks = (byte)v, Max = 3 };
     private static readonly ResourceGauge RprLemureShroud = new() { Read = jgm => jgm->Reaper.LemureShroud, Write = (jgm, v) => jgm->Reaper.LemureShroud = (byte)v, Max = 5 };
@@ -542,22 +542,22 @@ internal static unsafe class JobActions
         [WhiteMageStateHandler.Temperance] = [Status(WhiteMageStateHandler.TemperanceHealing, 20f), AtLevel(100, Status(3881, 30f))],
         [120]   = [AtLevel(32, Random(0.15f, Status(155, 15f)))],   // Cure → Freecure (15%)
 
-        // DNC — Feathers only (50% procs); Esprit is buff-gated, not modelled
-        // Esprit +5 per own damage GCD (base Esprit-trait rate; dance-partner contribution not modelled), +50 from Tillana.
-        [15991] = [Random(0.5f, Gauge(DncFeathers, 1)), Gauge(DncEsprit, 5)],   // Reverse Cascade
-        [15992] = [Random(0.5f, Gauge(DncFeathers, 1)), Gauge(DncEsprit, 5)],   // Fountainfall
-        [15995] = [Random(0.5f, Gauge(DncFeathers, 1)), Gauge(DncEsprit, 5)],   // Rising Windmill
-        [15996] = [Random(0.5f, Gauge(DncFeathers, 1)), Gauge(DncEsprit, 5)],   // Bloodshower
-        [25790] = [Gauge(DncEsprit, 50)],   // Tillana → +50 Esprit
-        [15989] = [Random(0.5f, Status(2693, 30f)), Gauge(DncEsprit, 5)], [15993] = [Random(0.5f, Status(2693, 30f)), Gauge(DncEsprit, 5)],   // Cascade/Windmill → Silken Symmetry (50%)
-        [15990] = [Combo(Random(0.5f, Status(2694, 30f))), Gauge(DncEsprit, 5)], [15994] = [Combo(Random(0.5f, Status(2694, 30f))), Gauge(DncEsprit, 5)],   // Fountain/Bladeshower → Silken Flow (50%, combo bonus)
-        [16007] = [Random(0.5f, Status(1820, 30f))], [16008] = [Random(0.5f, Status(1820, 30f))],   // Fan Dance I/II → Threefold Fan Dance (50%)
-        [16011] = [Status(1825, 20f), Status(2700, 20f)],               // Devilment + Flourishing Starfall
-        [16013] = [Status(3017, 30f), Status(3018, 30f), Status(1820, 30f), Status(2699, 30f), Status(3868, 30f)], // Flourish (5 procs)
-        [15997] = [Status(1818, 15f)], [15998] = [Status(1819, 15f)],   // Standard/Technical Step
-        [16003] = [Status(1821, 60f), Status(3867, 30f)],               // Standard Finish → dmg + Last Dance Ready
-        [16004] = [Status(1822, 20f), Status(2698, 30f), Status(3869, 30f)], // Technical Finish → dmg + Flourishing Finish + Dance of Dawn Ready
-        [36984] = [Status(1821, 60f), Status(3867, 30f)],               // Finishing Move → Standard Finish + Last Dance Ready
+        // DNC
+        [15991] = [AtLevel(30, Random(0.5f, Gauge(DncFeathers, 1)))],
+        [15992] = [Random(0.5f, Gauge(DncFeathers, 1))],
+        [15995] = [Random(0.5f, Gauge(DncFeathers, 1))],
+        [15996] = [Random(0.5f, Gauge(DncFeathers, 1))],
+        [25790] = [Gauge(DncEsprit, 50)],
+        [15989] = [AtLevel(20, Random(0.5f, Status(2693, 30f)))],
+        [15993] = [AtLevel(35, Random(0.5f, Status(2693, 30f)))],
+        [15990] = [AtLevel(40, Combo(Random(0.5f, Status(2694, 30f))))],
+        [15994] = [AtLevel(45, Combo(Random(0.5f, Status(2694, 30f))))],
+        [16007] = [AtLevel(66, Random(0.5f, Status(1820, 30f)))],
+        [16008] = [AtLevel(66, Random(0.5f, Status(1820, 30f)))],
+        [16011] = [AtLevel(90, Status(2700, 20f))],
+        [16013] = [Status(3017, 30f), Status(3018, 30f), Status(1820, 30f),
+            AtLevel(86, Status(2699, 30f)), AtLevel(96, Status(3868, 30f))],
+        [16012] = [new DancerSambaEffect()],
 
         // PLD
         [23]    = [new DamageOverTimeEffect(248, 15f)],
@@ -618,18 +618,9 @@ internal static unsafe class JobActions
         [157] = [Status(168, 20f)],    // Manaward
 
         // SMN
-        [25801] = [Status(2703, 20f), Status(3873, 30f)],  // Searing Light + Ruby's Glimmer
-        [36992] = [Status(3874, 30f)],                     // Summon Solar Bahamut → Refulgent Lux
-        [16508] = [Status(2701, 60f)],                     // Energy Drain → Further Ruin
-        [16510] = [Status(2701, 60f)],                     // Energy Siphon → Further Ruin
-        [25838] = [Status(2724, 0f)],                      // Summon Ifrit II → Ifrit's Favor
-        [25840] = [Status(2725, 0f)],                      // Summon Garuda II → Garuda's Favor
-        [25824] = [Status(2853, 0f)],                      // Topaz Rite → Titan's Favor
-        [25833] = [Status(2853, 0f)],                      // Topaz Catastrophe → Titan's Favor
-        [25835] = [Status(4403, 0f)],                      // Crimson Cyclone → Crimson Strike Ready
-        [25831] = [Status(3229, 15f)],                     // Summon Phoenix → Firebird Trance
-        [7427]  = [Status(3228, 15f)],                     // Summon Bahamut → Dreadwyrm Trance
-        [3581]  = [Status(3228, 15f)],                     // Dreadwyrm Trance
+        [25801] = [new TargetStatusEffect(2703, 20f, radius: 30f), AtLevel(96, Status(3873, 30f))],
+        [16508] = [AtLevel(62, Status(2701, 60f))],        // Further Ruin
+        [16510] = [AtLevel(62, Status(2701, 60f))],
 
         // AST
         [16552] = [Status(1878, 20f), Status(3893, 30f)],  // Divination + Divining
@@ -743,16 +734,12 @@ internal static unsafe class JobActions
         [165] = [ActionId(152)], [3870] = [ActionId(36986), ActionId(36987), ActionId(153), ActionId(7420), ActionId(144), ActionId(7447)],
         // SMN
         [2701] = [ActionId(7426)], [3873] = [ActionId(36991)], [3874] = [ActionId(36997)],
-        [2724] = [ActionId(25835)], [2725] = [ActionId(25837)], [2853] = [ActionId(25836)], [4403] = [ActionId(25885)],
         // AST
         [3893] = [ActionId(37029)],
         [3895] = [ActionId(37031)], [2718] = [ActionId(25875)], [815] = [ActionId(3610)], [1224] = [ActionId(8324)], // Sun Sign / Microcosmos / Benefic II / Stellar Detonation consumers
         // DNC
-        [2693] = [ActionId(15991), ActionId(15995)], [2694] = [ActionId(15992), ActionId(15996)],
-        [3017] = [ActionId(15991), ActionId(15995)], [3018] = [ActionId(15992), ActionId(15996)],
         [1820] = [ActionId(16009)], [2699] = [ActionId(25791)], [2700] = [ActionId(25792)], [2698] = [ActionId(25790)],
         [3867] = [ActionId(36983)], [3868] = [ActionId(36984)], [3869] = [ActionId(36985)],
-        [1818] = [ActionId(16003)], [1819] = [ActionId(16004)],
         // WHM / SCH / SGE
         [2611] = [ActionId(24284), ActionId(24286), ActionId(24291), ActionId(24292), ActionId(24318), ActionId(37034)],
         [3879] = [ActionId(37009)],
@@ -825,6 +812,8 @@ internal static unsafe class JobActions
             var gauge = resource switch
             {
                 StartingResource.Lilies => WhmLily,
+                StartingResource.DancerFeathers => DncFeathers,
+                StartingResource.DancerEsprit => DncEsprit,
                 StartingResource.BloodLily => WhmBloodLily,
                 StartingResource.Addersgall => SgeAddersgall,
                 StartingResource.Addersting => SgeAddersting,

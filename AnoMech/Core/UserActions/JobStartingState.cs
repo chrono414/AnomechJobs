@@ -24,7 +24,8 @@ internal static class JobStartingState
         return level is { } cap && Plugin.PlayerState.Level >= cap ? (PlayerJob.Current, cap) : null;
     }
 
-    internal static void Apply(IZone zone, BlackMageStateHandler blackMage, TimedGaugeHandler timedGauges)
+    internal static void Apply(IZone zone, BlackMageStateHandler blackMage, TimedGaugeHandler timedGauges,
+        SummonerStateHandler summoner, DancerStateHandler dancer)
     {
         if (ForScenario(zone) is not { } context || Plugin.ObjectTable.LocalPlayer?.Level != context.Level)
             return;
@@ -34,6 +35,6 @@ internal static class JobStartingState
             blackMage.ApplyStartingState(preset, rules, timedGauges);
         else if (CombatStartingRules.ForJob(context.Job) is { } combatRules &&
             Plugin.Config.CombatStartingPresets.GetValueOrDefault(context.Job)?.GetValueOrDefault(context.Level)?.Active is { } combat)
-            combatRules.Apply(combat, context.Level, timedGauges);
+            combatRules.Apply(combat, context.Level, timedGauges, summoner, dancer);
     }
 }

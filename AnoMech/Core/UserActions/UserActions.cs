@@ -22,6 +22,8 @@ public sealed unsafe class UserActions : IUserActions
     private readonly ReaperStateHandler reaper = new();
     private readonly MachinistStateHandler machinist = new();
     private readonly PaladinStateHandler paladin = new();
+    private readonly SummonerStateHandler summoner = new();
+    private readonly DancerStateHandler dancer = new();
     private readonly HasteHandler haste = new();
     private readonly TimedGaugeHandler timedGauges = new();
 
@@ -42,14 +44,14 @@ public sealed unsafe class UserActions : IUserActions
         reaper,
         machinist,
         paladin,
+        summoner,
         new JobActionHandler(),
         new LimitBreakHandler(),
         new SamuraiStateHandler(),
-        new SummonerStateHandler(),
         new AstrologianStateHandler(),
         new MonkStateHandler(),
         new PictomancerStateHandler(),
-        new DancerStateHandler(),
+        dancer,
         new ViperStateHandler(),
         new SageStateHandler(),
         whiteMage,
@@ -91,6 +93,7 @@ public sealed unsafe class UserActions : IUserActions
         hooks.AdjustActionId = AdjustActionId;
         hooks.AdjustCastTime = AdjustCastTime;
         hooks.AdjustActionStatus = AdjustActionStatus;
+        hooks.AdjustActionHighlight = AdjustActionHighlight;
         // The server shows a swing to the party as it would any action.
         foreach (var autoAttacks in handlers.OfType<AutoAttackHandler>())
             autoAttacks.Swung += (actionId, targetId) => Acted?.Invoke(new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, actionId, targetId));
@@ -107,6 +110,8 @@ public sealed unsafe class UserActions : IUserActions
         whiteMage.OnSessionEnd();
         machinist.OnSessionEnd();
         paladin.OnSessionEnd();
+        summoner.OnSessionEnd();
+        dancer.OnSessionEnd();
         reaper.OnSessionEnd();
     }
 
@@ -117,7 +122,7 @@ public sealed unsafe class UserActions : IUserActions
         if (!SimActive) return;
         foreach (var handler in handlers) if (Runs(handler)) handler.OnScenarioStart();
         if (Enabled && Plugin.Game?.Zone is { } zone)
-            JobStartingState.Apply(zone, blackMage, timedGauges);
+            JobStartingState.Apply(zone, blackMage, timedGauges, summoner, dancer);
     }
 
     // Called by Game when the sim zone first loads (a true session start, not a restart within
@@ -134,6 +139,7 @@ public sealed unsafe class UserActions : IUserActions
     // Called by Game when the player leaves the sim zone.
     public void OnSessionEnd()
     {
+        dancer.OnSessionEnd();
         if (gaugeSnapshot is { } snapshot) JobGaugeEdit.Restore(snapshot);
         gaugeSnapshot = null;
         pendingCast = null;
@@ -155,19 +161,24 @@ public sealed unsafe class UserActions : IUserActions
 
     public void OnDamageTaken(SimCharacter target)
     {
-        if (Enabled && SimActive) whiteMage.OnDamageTaken(target);
+        if (!Enabled || !SimActive) return;
+        whiteMage.OnDamageTaken(target);
+        SummonerStateHandler.CheckRekindle(target);
     }
 
     public void OnStatusExpired(SimCharacter target, ushort statusId)
     {
         if (!Enabled || !SimActive) return;
         if (statusId == 3903) WhiteMageStateHandler.ApplyDivineAura(target);
+        if (statusId == SummonerStateHandler.RekindleStatus) SummonerStateHandler.OnRekindle(target);
         whiteMage.OnStatusExpired(target, statusId);
     }
 
     public void OnPartyAction(SimCharacter member, uint actionId)
     {
-        if (Enabled && SimActive) reaper.OnPartyAction(member, actionId);
+        if (!Enabled || !SimActive) return;
+        reaper.OnPartyAction(member, actionId);
+        dancer.OnPartyAction(member, actionId);
     }
 
     private void OnActionExecuted(LocalActionExecution action)
@@ -242,10 +253,13 @@ public sealed unsafe class UserActions : IUserActions
         whiteMage.OnSessionEnd();
         paladin.OnSessionEnd();
         reaper.OnSessionEnd();
+        dancer.OnSessionEnd();
+        summoner.Dispose();
         hooks.ActionExecuted -= OnActionExecuted;
         hooks.AdjustActionId = null;
         hooks.AdjustCastTime = null;
         hooks.AdjustActionStatus = null;
+        hooks.AdjustActionHighlight = null;
     }
 
     // Each takes the first handler's answer, and none outside the sim.
@@ -265,9 +279,17 @@ public sealed unsafe class UserActions : IUserActions
         return null;
     }
 
-    private uint? AdjustActionStatus(ActionType actionType, uint actionId, bool checkRecast)
+    private bool? AdjustActionHighlight(ActionType actionType, uint actionId)
+        => Enabled && SimActive ? summoner.AdjustHighlight(actionType, actionId) : null;
+
+    private uint? AdjustActionStatus(ActionType actionType, uint actionId, bool checkRecast, uint native)
     {
         if (!SimActive) return null;
+        if (Enabled && summoner.AdjustStatus(actionType, actionId, checkRecast, native) is { } summonStatus)
+            return summonStatus;
+        if (Enabled && dancer.AdjustStatus(actionType, actionId, checkRecast, native) is { } dancerStatus)
+            return dancerStatus;
+        if (native == 0) return null;
         foreach (var handler in handlers)
             if (Runs(handler) && handler.AdjustActionStatus(actionType, actionId, checkRecast) is { } adjusted) return adjusted;
         return null;

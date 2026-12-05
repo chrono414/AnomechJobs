@@ -348,7 +348,7 @@ public static class UmadConstants
         public const ushort NeoExdeathShow = (ushort)0x11D1;
         public const ushort KefkaFireLine  = (ushort)0x0C8A;
         public const ushort KefkaP1End     = (ushort)0x1E39;
-        public const ushort KefkaP3Show    = (ushort)0x11D4; // mon_sp/[SKL_ID]/show/mon_sp004
+        public const ushort KefkaShow    = (ushort)0x11D4; // mon_sp/[SKL_ID]/show/mon_sp004
     }
 
     public static class TetherId

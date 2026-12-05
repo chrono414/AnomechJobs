@@ -112,9 +112,12 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
     private readonly Hook<ActionManager.Delegates.GetAdjustedCastTime> adjustedCastTimeHook;
     private readonly Hook<ActionManager.Delegates.GetActionStatus> actionStatusHook;
 
+    private readonly Hook<ActionManager.Delegates.IsActionHighlighted> actionHighlightedHook;
+
+    public Func<ActionType, uint, bool?>? AdjustActionHighlight { get; set; }
     public Func<uint, uint?>? AdjustActionId { get; set; }
     public Func<ActionType, uint, int?>? AdjustCastTime { get; set; }
-    public Func<ActionType, uint, bool, uint?>? AdjustActionStatus { get; set; }
+    public Func<ActionType, uint, bool, uint, uint?>? AdjustActionStatus { get; set; }
 
     public LocalPlayerInputHooks(IGameInteropProvider hook)
     {
@@ -135,6 +138,9 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
         actionStatusHook = hook.HookFromAddress<ActionManager.Delegates.GetActionStatus>(
             ActionManager.Addresses.GetActionStatus.Value, ActionStatusDetour);
 
+        actionHighlightedHook = hook.HookFromAddress<ActionManager.Delegates.IsActionHighlighted>(
+            ActionManager.Addresses.IsActionHighlighted.Value, ActionHighlightedDetour);
+
         rmiWalkHook.Enable();
         updateHook.Enable();
         useActionHook.Enable();
@@ -143,6 +149,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
         adjustedActionIdHook.Enable();
         adjustedCastTimeHook.Enable();
         actionStatusHook.Enable();
+        actionHighlightedHook.Enable();
     }
 
     public void Dispose()
@@ -155,9 +162,10 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
         adjustedActionIdHook?.Dispose();
         adjustedCastTimeHook?.Dispose();
         actionStatusHook?.Dispose();
+        actionHighlightedHook?.Dispose();
     }
 
-    // The three below run every frame for every hotbar slot: an override that throws must not take the
+    // These hooks can run every frame for every hotbar slot: an override that throws must not take the
     // game down.
     private uint AdjustedActionIdDetour(ActionManager* self, uint actionId)
     {
@@ -190,16 +198,30 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
     private uint ActionStatusDetour(ActionManager* self, ActionType actionType, uint actionId, ulong targetId, bool checkRecastActive, bool checkCastingActive, uint* outOptExtraInfo)
     {
         var native = actionStatusHook.Original(self, actionType, actionId, targetId, checkRecastActive, checkCastingActive, outOptExtraInfo);
-        if (native == 0) return native;
         try
         {
-            return AdjustActionStatus?.Invoke(actionType, actionId, checkRecastActive) ?? native;
+            return AdjustActionStatus?.Invoke(actionType, actionId, checkRecastActive, native) ?? native;
         }
         catch (Exception e)
         {
             Plugin.Log.Error($"[LocalPlayerInputHooks] AdjustActionStatus: {e.Message}");
             return native;
         }
+    }
+
+    private bool ActionHighlightedDetour(ActionManager* self, ActionType actionType, uint actionId)
+    {
+        try
+        {
+            if (AdjustActionHighlight?.Invoke(actionType, actionId) is { } highlighted)
+                return highlighted;
+        }
+        catch (Exception e)
+        {
+            Plugin.Log.Error($"[LocalPlayerInputHooks] AdjustActionHighlight: {e.Message}");
+        }
+
+        return actionHighlightedHook.Original(self, actionType, actionId);
     }
 
     // The player asked to cancel their cast; latch it and let the original run (its

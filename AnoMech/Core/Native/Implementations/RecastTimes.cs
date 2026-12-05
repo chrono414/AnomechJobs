@@ -4,7 +4,8 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Core.Native.Implementations;
 
-internal readonly record struct RecastSeed(uint ActionId, int MaxCharges, int Available, int RechargeSeconds, int SecondsToNext)
+internal readonly record struct RecastSeed(uint ActionId, int MaxCharges, int Available, int RechargeSeconds, int SecondsToNext,
+    bool ResolveAdjustment = true)
 {
     internal float Total => MaxCharges * RechargeSeconds;
     internal float Elapsed => (Available + 1) * RechargeSeconds - SecondsToNext;
@@ -13,6 +14,20 @@ internal readonly record struct RecastSeed(uint ActionId, int MaxCharges, int Av
 // The local player's recast groups, set the way the server does: its full recast-times packet.
 internal static unsafe class RecastTimes
 {
+    private const int GlobalCooldownGroup = 57;
+
+    internal static void SetGlobalCooldown(uint actionId, float seconds)
+    {
+        var manager = ActionManager.Instance();
+        if (manager == null) return;
+        var detail = manager->GetRecastGroupDetail(GlobalCooldownGroup);
+        if (detail == null) return;
+        detail->ActionId = actionId;
+        detail->Total = seconds;
+        detail->Elapsed = 0f;
+        detail->IsActive = true;
+    }
+
     // What the server sends at zone-in: every group 0 / 0.
     public static void ClearAll()
     {
@@ -42,7 +57,7 @@ internal static unsafe class RecastTimes
         foreach (var seed in seeds)
         {
             if (seed.SecondsToNext == 0) continue;
-            var actionId = manager->GetAdjustedActionId(seed.ActionId);
+            var actionId = seed.ResolveAdjustment ? manager->GetAdjustedActionId(seed.ActionId) : seed.ActionId;
             var group = manager->GetRecastGroup((int)ActionType.Action, actionId);
             if ((uint)group >= UpdateRecastTimesPacket.Capacity) continue;
             // Each full recharge interval in Elapsed represents one usable charge.
@@ -53,7 +68,7 @@ internal static unsafe class RecastTimes
         foreach (var seed in seeds)
         {
             if (seed.SecondsToNext == 0) continue;
-            var actionId = manager->GetAdjustedActionId(seed.ActionId);
+            var actionId = seed.ResolveAdjustment ? manager->GetAdjustedActionId(seed.ActionId) : seed.ActionId;
             var group = manager->GetRecastGroup((int)ActionType.Action, actionId);
             if ((uint)group >= UpdateRecastTimesPacket.Capacity) continue;
             var detail = manager->GetRecastGroupDetail(group);

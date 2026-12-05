@@ -88,6 +88,8 @@ public sealed class ActorControl
 
     public void SetInCombat(bool inCombat) => Send(CombatCategory, inCombat ? 1u : 0u);
 
+    internal void StopAutoAttack() => Send(AutoAttackCategory);
+
     // Params (LogMessage row, ActionType, actionId, flag); LogMessage 0 prints nothing.
     public void CancelCast(uint actionId, CastCancelReason reason)
     {

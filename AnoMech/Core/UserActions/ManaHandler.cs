@@ -17,9 +17,7 @@ internal sealed class ManaHandler : IUserActionHandler
     {
         var job = PlayerJob.Current;
         if (!UsesMana(job) || Plugin.Game?.Player is not { Dead: false } player) return;
-        var row = type == ActionType.Action && Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()
-            .TryGetRow(actionId, out var action) ? action : default;
-        var cost = row.PrimaryCostType is 3 or 70 ? row.PrimaryCostValue * 100 : 0;
+        var cost = type == ActionType.Action ? ActionMpCost(job, actionId) : 0;
         if (job == JobId.Paladin && PlayerJob.Level >= 64) cost /= 2;
 
         if (cost > 0 && job == JobId.WhiteMage)
@@ -63,7 +61,20 @@ internal sealed class ManaHandler : IUserActionHandler
         SetMana(pulses * (baseRegen + lucid));
     }
 
-    private static bool UsesMana(JobId job) => job is JobId.WhiteMage or JobId.Sage or JobId.Paladin;
+    private static bool UsesMana(JobId job) => job is JobId.WhiteMage or JobId.Sage or JobId.Paladin or JobId.Summoner or JobId.Arcanist;
+
+    internal static int ActionMpCost(JobId job, uint actionId)
+        => Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(actionId, out var action)
+            ? BaseMpCost(job, action.PrimaryCostType, action.PrimaryCostValue) : 0;
+
+    internal static int BaseMpCost(JobId job, int costType, int costValue)
+        => costType switch
+        {
+            3 or 70 => costValue * 100,
+            // The elemental cost types also consume one attunement stack, tracked by Summoner's rotation.
+            72 or 73 or 74 when job is JobId.Summoner or JobId.Arcanist => costValue * 100,
+            _ => 0,
+        };
 
     private static void SetMana(int delta)
     {

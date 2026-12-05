@@ -32,6 +32,26 @@ public enum StartingResource
     AnguineTribute,
     MachinistSummonSeconds,
     MachinistSummonBattery,
+    SummonerAetherflow,
+    DancerFeathers,
+    DancerEsprit,
+}
+
+public enum StartingDance { None, Standard, Technical }
+
+public sealed record DancerStartingState
+{
+    public PartyRole? Partner { get; init; }
+    public StartingDance Dance { get; init; }
+    public int StepsCompleted { get; init; }
+    public int SecondsRemaining { get; init; } = 15;
+
+    internal int StepCount(int level) => Dance switch
+    {
+        StartingDance.Standard when level >= 15 => 2,
+        StartingDance.Technical when level >= 70 => 4,
+        _ => 0,
+    };
 }
 
 public sealed record CombatStartingState
@@ -42,6 +62,8 @@ public sealed record CombatStartingState
     public uint ComboAction { get; init; }
     public int ComboTime { get; init; }
     public PartyRole? KardionTarget { get; init; }
+    public SummonerStartingState? Summoner { get; init; }
+    public DancerStartingState? Dancer { get; init; }
 }
 
 public readonly record struct StartingStatus(int Remaining, int Stacks = 0);
@@ -51,10 +73,12 @@ internal readonly record struct StartingComboRule(uint Action, string Name, int 
 internal readonly record struct StartingResourceRule(StartingResource Key, string Name, int Level, int Max, int Default = 0);
 
 internal readonly record struct StartingCooldownRule(uint Action, string Name, int Level, int Recharge, int Charges = 1,
-    int Trait = 0, int TraitRecharge = 0, int TraitCharges = 0)
+    int Trait = 0, int TraitRecharge = 0, int TraitCharges = 0, bool ResolveAdjustment = true,
+    int FinalChargeTrait = 0)
 {
     internal int RechargeAt(int level) => TraitRecharge > 0 && level >= Trait ? TraitRecharge : Recharge;
-    internal int ChargesAt(int level) => TraitCharges > 0 && level >= Trait ? TraitCharges : Charges;
+    internal int ChargesAt(int level) => FinalChargeTrait > 0 && level >= FinalChargeTrait ? TraitCharges + 1
+        : TraitCharges > 0 && level >= Trait ? TraitCharges : Charges;
 
     internal StartingCharges Normalize(CombatStartingState state, int level)
     {
@@ -96,7 +120,8 @@ internal sealed partial record CombatStartingRules(StartingResourceRule[] Resour
         _ => rule.Max,
     };
 
-    internal void Apply(CombatStartingState state, int level, TimedGaugeHandler timers)
+    internal void Apply(CombatStartingState state, int level, TimedGaugeHandler timers, SummonerStateHandler summoner,
+        DancerStateHandler dancer)
     {
         if (Plugin.Game?.Player is not { } player) return;
         var maxMp = (int)Natives.BattleCharas.LocalPlayer.MaxMana;
@@ -107,6 +132,13 @@ internal sealed partial record CombatStartingRules(StartingResourceRule[] Resour
             .Where(pair => pair.Rule.IsActive(pair.Value))
             .ToDictionary(pair => pair.Rule.Id, pair => pair.Value);
         NormalizeRoutes(resources, statuses);
+        var summonerState = PlayerJob.Current is JobId.Summoner or JobId.Arcanist
+            ? (state.Summoner ?? new()).Normalize(level) : null;
+        if (summonerState is { } smn)
+        {
+            foreach (var id in statuses.Keys.Where(id => !smn.AllowsStatus(id)).ToArray()) statuses.Remove(id);
+            KeepOne(statuses, 4403, 2724, 2853, 2725);
+        }
         JobActions.ApplyStartingGauges(resources, timers);
         if (Combos.Any(rule => rule.Action == state.ComboAction && rule.Level <= level) && state.ComboTime > 0)
             PlayerCombo.Seed(state.ComboAction, Math.Clamp(state.ComboTime, 1, 30));
@@ -124,13 +156,26 @@ internal sealed partial record CombatStartingRules(StartingResourceRule[] Resour
         if (PlayerJob.Current == JobId.Sage) SageStateHandler.SetEukrasia(player.HasStatus(2606));
         if (PlayerJob.Current == JobId.Viper && statuses.TryGetValue(3670, out var reawakened))
             ViperStateHandler.SeedReawakened(level, reawakened.Remaining);
+        if (summonerState != null)
+            summoner.ApplyStartingState(summonerState, level, resources.GetValueOrDefault(StartingResource.SummonerAetherflow));
+        var activeDance = PlayerJob.Current == JobId.Dancer ? state.Dancer ?? new() : null;
+        var danceCount = activeDance?.StepCount(level) ?? 0;
+        var danceTime = danceCount != 0 ? Math.Clamp(activeDance!.SecondsRemaining, 1, 15) : 0;
+        if (activeDance != null)
+        {
+            var partner = level >= 60 && activeDance.Partner is { } partnerRole ? Plugin.Game.World.Party.Get(partnerRole) : null;
+            dancer.ApplyStartingState(player, partner, danceCount, activeDance.StepsCompleted, danceTime);
+        }
 
         RecastTimes.SeedAfterReset(Recasts.Where(rule => rule.Level <= level)
             .Select(rule =>
             {
                 var value = rule.Normalize(state, level);
+                if ((danceCount == 2 && rule.Action == DancerStateHandler.StandardStep) ||
+                    (danceCount == 4 && rule.Action == DancerStateHandler.TechnicalStep))
+                    value = new(0, Math.Max(value.SecondsToNext, rule.RechargeAt(level) - (15 - danceTime)));
                 return new RecastSeed(rule.Action, rule.ChargesAt(level), value.Available,
-                    rule.RechargeAt(level), value.SecondsToNext);
+                    rule.RechargeAt(level), value.SecondsToNext, rule.ResolveAdjustment);
             }).ToArray());
     }
 

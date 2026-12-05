@@ -346,7 +346,7 @@ public sealed class UmadP3BlackHoleScenario : IMultiplayerReplayable
         world.Events.Add(5.88f, () => kefka?.AddStatus(StatusId.Max, stacks: (ushort)506, overrideStacks: true));
         world.Events.Add(5.88f, () => kefka?.SetModelState((byte)0x05));
         world.Events.Add(5.88f, () => kefka?.SetPosition(kefkaPos));
-        world.Events.Add(6.05f, () => kefka?.PlayActionTimeline(TimelineId.KefkaP3Show));
+        world.Events.Add(6.05f, () => kefka?.PlayActionTimeline(TimelineId.KefkaShow));
         
         world.Events.Add(12.21f, () => kefka?.PlayActionTimeline(ActionTimelineId.WarpStart2));
         world.Events.Add(14.16f, () => kefka?.SetPosition(state.KefkaPosition[0].Apply(kefkaPos)));

@@ -34,6 +34,7 @@ public readonly record struct Mitigation(
         [1193] = new(Damage: 0.10f),   // Reprisal (on the enemy)
 
         // Caster role
+        [2702] = new(ShieldHp: 0.20f),                   // Radiant Aegis
         [168] = new(ShieldHp: 0.30f),                    // Manaward
 
         // PLD
@@ -80,6 +81,8 @@ public readonly record struct Mitigation(
         [3003] = new(Damage: 0.10f),
         [3365] = new(ShieldPotency: 300f),
         [1951] = new(Damage: 0.15f),
+        [DancerStateHandler.SambaBuff] = new(Damage: 0.10f),
+        [DancerStateHandler.ImprovisedBarrier] = new(ShieldHp: 0.05f),
 
         // DRK
         [810]  = new(Damage: Invulnerable),   // Living Dead
@@ -159,6 +162,9 @@ public readonly record struct Mitigation(
         1457 when status.Stacks is 17 or 19 or 21 => new(ShieldHp: status.Stacks / 100f),
         1174 when status.Stacks == 20 => new(Damage: 0.20f),
         2675 when status.Stacks == 10 => new(Damage: 0.10f),
+        DancerStateHandler.SambaBuff when status.Stacks == 15 => new(Damage: 0.15f),
+        DancerStateHandler.ImprovisedBarrier when status.Stacks is >= 5 and <= 10
+            => new(ShieldHp: status.Stacks / 100f),
         _ => ByStatusId.GetValueOrDefault(status.StatusId),
     };
 

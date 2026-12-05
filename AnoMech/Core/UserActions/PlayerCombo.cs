@@ -79,7 +79,8 @@ internal static unsafe class PlayerCombo
     // or None (not a combo action, or a continuation used out of order → doesn't advance).
     public static ComboRole RoleOf(uint actionId)
     {
-        if (PaladinStateHandler.IsConfiteorCombo(actionId)) return ComboRole.None;
+        if (PaladinStateHandler.IsConfiteorCombo(actionId) || DancerStateHandler.PreservesCombo(actionId))
+            return ComboRole.None;
 
         var am = ActionManager.Instance();
         if (am == null) return ComboRole.None;

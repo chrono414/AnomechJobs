@@ -85,11 +85,11 @@ public class SimNpc : SimCharacter
     // ActionEffect a boss cast fires. Effects (statuses, damage) stay the caller's job.
     // Not for the local player: an effect the client sees itself cast ends its cast bar mid-cast
     // and leaves the Casting condition set.
-    public void PlayAction(uint actionId, float animationLock = 0.6f, SimCharacter? target = null)
+    public void PlayAction(uint actionId, float animationLock = 0.6f, SimCharacter? target = null, ActionEffectEntry? targetEffect = null)
     {
         var targetId = target?.GameObjectId ?? GameObjectId;
         var hit = target == null ? new ActionEffectTarget(targetId)
-            : new ActionEffectTarget(targetId, [ActionEffectEntry.ActionMarker(actionId)]);
+            : new ActionEffectTarget(targetId, [targetEffect ?? ActionEffectEntry.ActionMarker(actionId)]);
         Casting.NativeActionEffect(actionId, animationLock, (ushort)actionId, 0, ActionType.Action, 0,
             rotation: target == null ? null : new Placement(Position, Rotation).Face(target.Position).Rotation,
             position: target?.Position, animationTargetId: targetId, targets: [hit]);

@@ -1,6 +1,8 @@
+using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Native.Implementations;
 using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
 using AnoMech.Core.UserActions.Jobs;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
@@ -36,21 +38,44 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
                 player.Rotation, sequence));
             return;
         }
+        if (actionId is SummonerStateHandler.SearingLightAction or SummonerStateHandler.LuxSolarisAction &&
+            Plugin.Game?.Player is { } summoner)
+        {
+            var range = actionId == SummonerStateHandler.SearingLightAction ? 30f : 15f;
+            var targets = ActionTargets.FriendlyWithin(summoner, range).Where(member => !member.Dead)
+                .Select(member => new ActionEffectTarget(member.GameObjectId)).ToArray();
+            player.ReceiveActionEffect(new ActionEffectData(actionId, ActionType.Action, am->AnimationLock,
+                (ushort)actionId, 0, 0, player.Rotation, player.Position, AnimationTarget: player.GameObjectId,
+                Targets: targets, SourceSequence: sequence));
+            return;
+        }
 
         // SourceSequence makes the client treat it as that action resolving.
         var previousCombo = am->Combo.Action;
         var comboRemaining = am->Combo.Timer;
+        var dancerTargets = PlayerJob.Current == JobId.Dancer && Plugin.Game?.Player is { } dancer
+            ? DancerTargets(actionId, targetId, dancer) : null;
         var groundTargeted = location.HasValue && Natives.Data.Action(actionId) is { TargetArea: true };
-        var target = groundTargeted ? default : DeliveryTarget(player, targetId);
+        var target = groundTargeted ? default : actionId == SummonerStateHandler.RadiantAegisAction
+            ? player.GameObjectId : DeliveryTarget(player, targetId);
+        var effectPosition = groundTargeted ? location!.Value : player.Position;
+        if (actionId == SummonerStateHandler.SlipstreamAction && Plugin.Game?.World is { } world &&
+            world.Children.OfType<SimEnemy>().FirstOrDefault(enemy => enemy.GameObjectId == target) is { } slipstreamTarget)
+            effectPosition = world.Coordinates.ToGlobal(slipstreamTarget.Position);
+        var hit = actionId switch
+        {
+            SummonerStateHandler.SunflareAction => new ActionEffectTarget(target, [ActionEffectEntry.Damage(0, 5)]),
+            SummonerStateHandler.SolarEnkindleAction => new ActionEffectTarget(target, [ActionEffectEntry.PetCommand()]),
+            _ when role != ComboRole.None => new ActionEffectTarget(target,
+                [ActionEffectEntry.ActionMarker(actionId, role == ComboRole.Continuation)]),
+            _ => new ActionEffectTarget(target),
+        };
         // A zero-lock reply clears the lock the client started for an instant action.
         player.ReceiveActionEffect(new ActionEffectData(
             actionId, ActionType.Action, System.Math.Max(0f, am->AnimationLock), (ushort)actionId, 0, 0, player.Rotation,
-            groundTargeted ? location!.Value : player.Position,
+            effectPosition,
             AnimationTarget: groundTargeted ? null : target,
-            // A linear combo step needs its marker on the delivered target.
-            Targets: groundTargeted ? [] : [role == ComboRole.None
-                ? new ActionEffectTarget(target)
-                : new ActionEffectTarget(target, [ActionEffectEntry.ActionMarker(actionId, role == ComboRole.Continuation)])],
+            Targets: groundTargeted ? [] : dancerTargets ?? [hit],
             SourceSequence: sequence));
 
         // Use the native combo for button swaps and Vipersight, with Viper's full route rules
@@ -63,6 +88,31 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
             PlayerCombo.Seed(shot.Action, shot.Remaining);
         else if (PaladinStateHandler.IsConfiteorCombo(actionId) && comboRemaining > 0f)
             PlayerCombo.Seed(previousCombo, comboRemaining);
+        else if (PlayerJob.Current == JobId.Dancer && DancerStateHandler.PreservesCombo(actionId) && comboRemaining > 0f)
+            PlayerCombo.Seed(previousCombo, comboRemaining);
+    }
+
+    private static ActionEffectTarget[]? DancerTargets(uint actionId, ulong targetId, SimPlayer dancer)
+    {
+        var radius = actionId switch
+        {
+            DancerStateHandler.Samba => 30f,
+            DancerStateHandler.Waltz => 5f,
+            DancerStateHandler.Improvisation or DancerStateHandler.ImprovisedFinish => 8f,
+            _ => 0f,
+        };
+        if (radius > 0f)
+            return ActionTargets.FriendlyWithin(dancer, radius).Where(m => !m.Dead)
+                .Select(m => new ActionEffectTarget(m.GameObjectId)).ToArray();
+
+        if (actionId is not (15993 or 15994 or 15995 or 15996 or 16003 or 16004 or >= 16191 and <= 16196
+            or 16005 or 16008 or 16009 or 25790 or 25791 or 25792 or 36983 or 36984 or 36985))
+            return null;
+        var centeredOnTarget = actionId is 16005 or 16009 or 36983 or 36985;
+        var hits = ActionTargets.Hostile(actionId, targetId, dancer, centeredOnTarget);
+        var targets = hits.Select(enemy => new ActionEffectTarget(enemy.GameObjectId)).ToList();
+        if (!centeredOnTarget) targets.Insert(0, new ActionEffectTarget(dancer.GameObjectId));
+        return targets.ToArray();
     }
 
     internal static ActionEffectData LeyLinesEffect(uint actionId, GameObjectId self, Vector3 worldPosition,

@@ -6,6 +6,22 @@ namespace AnoMech.Core.UserActions;
 
 internal sealed partial record CombatStartingRules
 {
+    private static readonly CombatStartingRules SummonerRules = new(
+        [new(Mp, "MP", 1, 10000), new(SummonerAetherflow, "Aetherflow stacks", 10, 2)],
+        [new(25800, "Aethercharge / Trance / Demi-summon", 6, 60),
+         new(25799, "Radiant Aegis", 2, 60, Trait: 88, TraitCharges: 2),
+         new(16508, "Energy Drain / Energy Siphon", 10, 60),
+         new(3582, "Deathflare / Rekindle / Sunflare", 60, 20, ResolveAdjustment: false),
+         new(25801, "Searing Light", 66, 120, ResolveAdjustment: false),
+         new(7429, "Enkindle", 70, 20), new(36997, "Lux Solaris", 100, 60),
+         new(7560, "Addle", 8, 90), new(7562, "Lucid Dreaming", 14, 60),
+         new(7561, "Swiftcast", 18, 60, Trait: 94, TraitRecharge: 40), new(7559, "Surecast", 44, 120)],
+        [new(2702, "Radiant Aegis", 2, 30), new(JobActions.LucidDreamingStatusId, "Lucid Dreaming", 14, 21),
+         new(167, "Swiftcast", 18, 10), new(2701, "Further Ruin", 62, 60), new(2703, "Searing Light", 66, 20),
+         new(2724, "Ifrit's Favor", 86, 0), new(4403, "Crimson Strike Ready", 86, 0),
+         new(2853, "Titan's Favor", 86, 0), new(2725, "Garuda's Favor", 86, 0),
+         new(3873, "Ruby's Glimmer", 96, 30), new(3874, "Refulgent Lux", 100, 30)]);
+
     private static readonly StartingCooldownRule[] HealerRole =
     [
         new(7561, "Swiftcast", 18, 60, Trait: 94, TraitRecharge: 40),
@@ -113,7 +129,27 @@ internal sealed partial record CombatStartingRules
             [new(851, "Reassembled", 10, 5), new(3864, "Hypercharged", 66, 30), new(2688, "Overheated", 30, 10, 5),
              new(3865, "Excavator Ready", 96, 30), new(3866, "Full Metal Machinist", 100, 30), new(1205, "Flamethrower", 70, 10)])
         { Combos = [new(2866, "After Split Shot", 2), new(2868, "After Slug Shot", 26)] },
+
+        [JobId.Dancer] = new(
+            [new(DancerFeathers, "Fourfold Feathers", 30, 4), new(DancerEsprit, "Esprit", 76, 100)],
+            [new(15997, "Standard Step / Finishing Move", 15, 30, ResolveAdjustment: false),
+             new(15998, "Technical Step", 70, 120, ResolveAdjustment: false),
+             new(16006, "Closed Position / Ending", 60, 30, ResolveAdjustment: false),
+             new(16011, "Devilment", 62, 120, ResolveAdjustment: false),
+             new(16013, "Flourish", 72, 60), new(16014, "Improvisation", 80, 120),
+             new(16015, "Curing Waltz", 52, 60), new(16012, "Shield Samba", 56, 120, Trait: 88, TraitRecharge: 90),
+             new(16010, "En Avant", 50, 30, Trait: 68, TraitCharges: 2, FinalChargeTrait: 78),
+             new(7541, "Second Wind", 8, 120), new(7551, "Head Graze", 24, 30), new(7548, "Arm's Length", 32, 120)],
+            [new(1821, "Standard Finish", 15, 60, 2), new(1822, "Technical Finish", 70, 20, 4),
+             new(1825, "Devilment", 62, 20), new(2693, "Silken Symmetry", 20, 30), new(2694, "Silken Flow", 40, 30),
+             new(1820, "Threefold Fan Dance", 66, 30), new(3017, "Flourishing Symmetry", 72, 30),
+             new(3018, "Flourishing Flow", 72, 30), new(2698, "Flourishing Finish", 82, 30),
+             new(2699, "Fourfold Fan Dance", 86, 30), new(2700, "Flourishing Starfall", 90, 20),
+             new(3867, "Last Dance Ready", 92, 30), new(3868, "Finishing Move Ready", 96, 30),
+             new(3869, "Dance of the Dawn Ready", 100, 30)])
+        { Combos = [new(15989, "After Cascade", 1), new(15993, "After Windmill", 15)] },
     };
 
-    internal static CombatStartingRules? ForJob(JobId job) => Jobs.GetValueOrDefault(job);
+    internal static CombatStartingRules? ForJob(JobId job) => job is JobId.Summoner or JobId.Arcanist
+        ? SummonerRules : Jobs.GetValueOrDefault(job);
 }

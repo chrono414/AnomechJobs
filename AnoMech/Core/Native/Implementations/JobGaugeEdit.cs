@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using AnoMech.Core.Native.Implementations.Pointers;
+using AnoMech.Core.UserActions;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Core.Native.Implementations;
@@ -58,13 +59,24 @@ internal unsafe ref struct JobGaugeEdit
     {
         var live = JobGaugeManager.Instance();
         if (live == null || live->CurrentGauge == null || live->ClassJobId != packet.ClassJobId) return;
-        PacketDispatcherPointers.HandleActorGaugePacket(live, &packet);
+        Apply(live, &packet);
     }
 
     private static void Send(JobGaugeManager* source)
     {
         var packet = PacketOf(source);
-        PacketDispatcherPointers.HandleActorGaugePacket(JobGaugeManager.Instance(), &packet);
+        Apply(JobGaugeManager.Instance(), &packet);
+    }
+
+    private static void Apply(JobGaugeManager* live, ActorGaugePacket* packet)
+    {
+        PacketDispatcherPointers.HandleActorGaugePacket(live, packet);
+        if ((JobId)packet->ClassJobId is JobId.Summoner or JobId.Arcanist)
+        {
+            // The simulator drives these countdowns, including when the native gauge ticks at a different speed.
+            live->Summoner.SummonTimer = *(ushort*)packet->Values;
+            live->Summoner.AttunementTimer = *(ushort*)(packet->Values + sizeof(ushort));
+        }
     }
 
     private static ActorGaugePacket PacketOf(JobGaugeManager* source)

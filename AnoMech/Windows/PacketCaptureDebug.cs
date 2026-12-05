@@ -8,9 +8,12 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
 using AnoMech.Core.Native.Implementations.Pointers;
+using AnoMech.Core.UserActions;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Hooking;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Network;
 
 namespace AnoMech.Windows;
@@ -35,6 +38,8 @@ internal sealed unsafe class PacketCaptureDebug : IDisposable
     private string? path;
     private long packets;
     private HashSet<uint> statuses = [];
+    private (uint Entity, int Model, int Skeleton, byte Mode, byte ModelState, float Scale, float DrawScale)? smnPet;
+    private byte? smnAetherFlags;
 
     // The local player's transform, at most every PositionInterval and only when it changed.
     private const long PositionIntervalMs = 100;
@@ -169,6 +174,8 @@ internal sealed unsafe class PacketCaptureDebug : IDisposable
         writer = new StreamWriter(path, false, Encoding.ASCII, 1 << 20);
         writer.WriteLine($"# local player {Plugin.ObjectTable.LocalPlayer?.EntityId:X8}");
         statuses = [];
+        smnPet = null;
+        smnAetherFlags = null;
         conditions.Clear();
         lastPositionMs = -PositionIntervalMs;
         packets = 0;
@@ -226,6 +233,7 @@ internal sealed unsafe class PacketCaptureDebug : IDisposable
             foreach (var id in statuses.Except(now)) writer.WriteLine($"{ms} STATUS -{id}");
             statuses = now;
             WritePosition(ms, player.Position, player.Rotation);
+            if ((JobId)player.ClassJob.RowId == JobId.Summoner) WriteSummoner(ms, (BattleChara*)player.Address);
         }
         foreach (ConditionFlag flag in Enum.GetValues<ConditionFlag>())
         {
@@ -235,6 +243,29 @@ internal sealed unsafe class PacketCaptureDebug : IDisposable
             if (on) conditions.Add(flag);
             else conditions.Remove(flag);
         }
+    }
+
+    private void WriteSummoner(long ms, BattleChara* player)
+    {
+        var manager = CharacterManager.Instance();
+        var pet = manager == null || player == null ? null : manager->LookupPetByOwnerObject(player);
+        (uint Entity, int Model, int Skeleton, byte Mode, byte ModelState, float Scale, float DrawScale)? snapshot =
+            pet == null ? null : (pet->EntityId, pet->ModelContainer.ModelCharaId, pet->ModelContainer.ModelSkeletonId,
+                (byte)pet->Mode, pet->Timeline.ModelState, pet->Scale, pet->DrawObject == null ? 0f : pet->DrawObject->Scale.X);
+        if (snapshot != smnPet)
+        {
+            smnPet = snapshot;
+            writer!.WriteLine(snapshot is { } p
+                ? FormattableString.Invariant($"{ms} SMNPET {p.Entity:X8} model={p.Model} skeleton={p.Skeleton} mode={p.Mode} state={p.ModelState} scale={p.Scale:F3} drawScale={p.DrawScale:F3}")
+                : $"{ms} SMNPET none");
+        }
+
+        var gauges = JobGaugeManager.Instance();
+        if (gauges == null || (JobId)gauges->ClassJobId != JobId.Summoner) return;
+        var flags = (byte)gauges->Summoner.AetherFlags;
+        if (flags == smnAetherFlags) return;
+        smnAetherFlags = flags;
+        writer!.WriteLine($"{ms} SMNGAUGE flags={flags:X2}");
     }
 }
 #endif

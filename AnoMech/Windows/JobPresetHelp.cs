@@ -21,6 +21,9 @@ internal static class JobPresetHelp
     internal static string Resource(StartingResource key) => key switch
     {
         StartingResource.Mp => Mana,
+        StartingResource.SummonerAetherflow => "Aetherflow stacks left from Energy Drain or Energy Siphon. Each stack pays for one Fester, Necrotize, or Painflare.",
+        StartingResource.DancerFeathers => "Fourfold Feathers ready to spend on Fan Dance or Fan Dance II.",
+        StartingResource.DancerEsprit => "Esprit available at the start. Saber Dance and Dance of the Dawn each cost 50.",
         StartingResource.Lilies => "Healing lilies available to spend on Afflatus Solace or Rapture.",
         StartingResource.BloodLily => "Blood Lily progress. Three stacks bloom the Blood Lily and allow Afflatus Misery.",
         StartingResource.LilyProgress => "Seconds already accumulated toward the next lily. The timer starts over when your lilies are full.",
@@ -112,13 +115,40 @@ internal static class JobPresetHelp
             3865 => "Lets you use Excavator after Chain Saw.",
             3866 => "Lets you use Full Metal Field.",
             1205 => "Starts with Flamethrower already channeling. Moving or using another action ends the channel.",
+            2702 => "Carries in your Radiant Aegis barrier. Its remaining time is separate from the action's charges.",
+            1204 => "Carries in the remaining MP recovery ticks from Lucid Dreaming.",
+            167 => "Lets the next eligible cast resolve instantly.",
+            2701 => "Lets you cast one Ruin IV.",
+            2703 => "Carries in Searing Light on your character.",
+            2724 => "Enables Crimson Cyclone. Start outside a demi window, with Ruby attunement or no attunement. Crimson Strike Ready takes priority.",
+            4403 => "Enables Crimson Strike after Crimson Cyclone. This survives other spells and clears on the next summon.",
+            2853 => "Enables Mountain Buster after a Topaz spell. Start outside a demi window, with Topaz attunement or no attunement.",
+            2725 => "Enables Slipstream. Start outside a demi window, with Emerald attunement or no attunement.",
+            3873 => "Enables Searing Flash. Set the Searing Light cooldown separately.",
+            3874 => "Enables Lux Solaris. Set this timer separately from Solar Bahamut's timer, including when carrying it into an elemental phase.",
+            1821 => "Carries in Standard Finish on you and your chosen Dance Partner. At level 76 it also carries in Esprit generation.",
+            1822 => "Carries in Technical Finish on nearby party members. At level 76 it also carries in party Esprit generation.",
+            1825 => "Carries in the Devilment critical and direct hit buffs on you and your chosen Dance Partner.",
+            2693 or 3017 => "Carries in a use of Reverse Cascade or Rising Windmill. Silken Symmetry is spent first when both are active.",
+            2694 or 3018 => "Carries in a use of Fountainfall or Bloodshower. Silken Flow is spent first when both are active.",
+            1820 => "Makes Fan Dance III available.",
+            2698 => "Enables Tillana, which grants 50 Esprit.",
+            2699 => "Makes Fan Dance IV available.",
+            2700 => "Makes Starfall Dance available.",
+            3867 => "Makes Last Dance available.",
+            3868 => "Changes Standard Step to Finishing Move. Set their shared cooldown separately.",
+            3869 => "Upgrades Saber Dance when you have 50 Esprit.",
             _ => string.Empty,
         };
         return effect.Length > 0 ? $"{effect}\n\n{duration}" : duration;
     }
 
-    internal static string BuffStacks(StartingStatusRule rule) => rule.Id == 1368
-        ? "Unspent Requiescat stacks. A normal burst has 4 before Confiteor, 3 after Confiteor, " +
-          "2 after Blade of Faith, and 1 after Blade of Truth."
-        : $"Number of {rule.Name} stacks you start with while the buff is active.";
+    internal static string BuffStacks(StartingStatusRule rule) => rule.Id switch
+    {
+        1368 => "Unspent Requiescat stacks. A normal burst has 4 before Confiteor, 3 after Confiteor, " +
+                "2 after Blade of Faith, and 1 after Blade of Truth.",
+        1821 => "One successful step gives 2% and two give 5%.",
+        1822 => "One to four successful steps give 1%, 2%, 3%, or 5%.",
+        _ => $"Number of {rule.Name} stacks you start with while the buff is active.",
+    };
 }

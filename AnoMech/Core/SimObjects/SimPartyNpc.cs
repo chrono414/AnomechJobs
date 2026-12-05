@@ -31,6 +31,7 @@ public sealed class SimPartyNpc : SimNpc, ISimPartyMember
         if (!this.IsAlive() || ActionsLocked) return;
         PlayAction(actionId);
         JobActions.ApplyEffects(this, actionId, (ulong)(target ?? this).GameObjectId, Random.Shared);
+        Natives.UserActions.OnPartyAction(this, actionId);
     }
 
     public override void Despawn()

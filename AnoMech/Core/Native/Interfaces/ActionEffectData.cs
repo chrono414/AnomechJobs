@@ -49,6 +49,8 @@ public readonly record struct ActionEffectEntry(byte Type, byte Param0, byte Par
 
     public static ActionEffectEntry Dodge() => new(DodgeType, 0, 0, 0, 0, 0, 0);
 
+    public static ActionEffectEntry PetCommand() => new(0x3D, 0, 0, 0, 0, 0, 0);
+
     // The gain flytext; the status list puts it on the character. Retail's Param0 is the low byte
     // of the status's strength (10 for Battle Litany's 10%); whether the client reads it is
     // UNVERIFIED.

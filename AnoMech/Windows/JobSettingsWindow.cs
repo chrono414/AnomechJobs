@@ -144,6 +144,9 @@ internal sealed class JobSettingsWindow : Window
             resources[rule.Key] = Slider(rule.Name, value, max, capped, format, tooltip: JobPresetHelp.Resource(rule.Key));
         }
 
+        var summoner = job is JobId.Summoner or JobId.Arcanist ? EditSummoner(draft.Summoner ?? new(), level) : draft.Summoner;
+        var dancer = job == JobId.Dancer ? EditDancer(draft.Dancer ?? new(), level) : draft.Dancer;
+
         var recasts = new Dictionary<uint, StartingCharges>(draft.Recasts);
         var cooldownsOpen = ImGui.CollapsingHeader("Cooldowns");
         JobPresetHelp.Tooltip("Set which actions are ready and how far along their recasts are at the start.");
@@ -171,10 +174,12 @@ internal sealed class JobSettingsWindow : Window
             foreach (var rule in rules.Statuses.Where(rule => rule.Level <= level))
             {
                 ImGui.PushID(rule.Id);
+                var disabled = summoner?.AllowsStatus(rule.Id) == false;
+                ImGui.BeginDisabled(disabled);
                 var value = rule.Normalize(draft);
                 if (rule.Duration == 0)
                 {
-                    var active = rule.IsActive(value);
+                    var active = !disabled && rule.IsActive(value);
                     ImGui.Checkbox(rule.Name, ref active);
                     JobPresetHelp.Tooltip(JobPresetHelp.Buff(rule));
                     statuses[rule.Id] = new(0, active ? 1 : 0);
@@ -183,11 +188,14 @@ internal sealed class JobSettingsWindow : Window
                 {
                     var remaining = Slider(rule.Name, value.Remaining, rule.Duration,
                         format: value.Remaining == 0 ? "Inactive" : "%d s", tooltip: JobPresetHelp.Buff(rule));
+                    var steps = rule.Id is 1821 or 1822;
                     var stacks = rule.MaxStacks == 0 || remaining == 0 ? 0 :
-                        Slider($"{rule.Name} stacks", value.Stacks == 0 ? rule.MaxStacks : value.Stacks, rule.MaxStacks,
+                        Slider(steps ? $"{rule.Name} successful steps" : $"{rule.Name} stacks",
+                            value.Stacks == 0 ? rule.MaxStacks : value.Stacks, rule.MaxStacks,
                             min: 1, tooltip: JobPresetHelp.BuffStacks(rule));
                     statuses[rule.Id] = new(remaining, stacks);
                 }
+                ImGui.EndDisabled();
                 ImGui.PopID();
             }
         }
@@ -231,8 +239,146 @@ internal sealed class JobSettingsWindow : Window
         }
 
         return draft with { Resources = resources, Recasts = recasts, Statuses = statuses,
-            ComboAction = combo, ComboTime = comboTime, KardionTarget = kardion };
+            ComboAction = combo, ComboTime = comboTime, KardionTarget = kardion, Summoner = summoner, Dancer = dancer };
     }
+
+    private static DancerStartingState EditDancer(DancerStartingState draft, int level)
+    {
+        if (level < 15) return draft;
+        var open = ImGui.CollapsingHeader("Dance and partner", ImGuiTreeNodeFlags.DefaultOpen);
+        JobPresetHelp.Tooltip("Set a dance already in progress and choose a party member for Closed Position.");
+        if (!open) return draft;
+
+        var dance = draft.StepCount(level) == 0 ? StartingDance.None : draft.Dance;
+        var showDances = ImGui.BeginCombo("Dance in progress", dance.ToString());
+        JobPresetHelp.Tooltip("Start before a finish with the selected dance already running. Its cooldown is seeded separately from the GCD.");
+        if (showDances)
+        {
+            foreach (var option in Enum.GetValues<StartingDance>())
+                if ((option != StartingDance.Technical || level >= 70) && ImGui.Selectable(option.ToString(), dance == option))
+                    dance = option;
+            ImGui.EndCombo();
+        }
+        var state = draft with { Dance = dance };
+        var count = state.StepCount(level);
+        if (count > 0)
+            state = state with
+            {
+                StepsCompleted = Slider("Steps completed", Math.Clamp(state.StepsCompleted, 0, count), count,
+                    tooltip: "The gauge starts with these steps done in a randomly generated sequence. You can finish early or complete the rest."),
+                SecondsRemaining = Slider("Dance time remaining", state.SecondsRemaining == 0 ? 15 : state.SecondsRemaining,
+                    15, min: 1, format: "%d s", tooltip: "Time left to dance. On expiry the dance closes and normal actions return."),
+            };
+
+        if (level < 60) return state;
+        var partner = state.Partner;
+        var showPartners = ImGui.BeginCombo("Dance partner", partner?.ToString() ?? "None");
+        JobPresetHelp.Tooltip("Choose a party role for Closed Position. Carry-in Standard Finish and Devilment are shared with that partner when in range.");
+        if (showPartners)
+        {
+            if (ImGui.Selectable("None", partner == null)) partner = null;
+            foreach (var role in Enum.GetValues<PartyRole>())
+                if (ImGui.Selectable(role.ToString(), partner == role)) partner = role;
+            ImGui.EndCombo();
+        }
+        return state with { Partner = partner };
+    }
+
+    private static SummonerStartingState EditSummoner(SummonerStartingState draft, int level)
+    {
+        draft = draft.Normalize(level);
+        var summonOpen = ImGui.CollapsingHeader("Summons and attunement", ImGuiTreeNodeFlags.DefaultOpen);
+        JobPresetHelp.Tooltip("Choose the summon cycle position and the elemental spells ready at the start.");
+        if (!summonOpen) return draft;
+
+        var opening = draft.Opening;
+        if (level >= 70)
+        {
+            var open = ImGui.BeginCombo("Demi-summon", SummonerOpeningName(opening));
+            JobPresetHelp.Tooltip("Choose the next demi when time remaining is zero, or the active demi when it is greater than zero. " +
+                "At level 100, choose the second Solar Bahamut to continue into Phoenix.");
+            if (open)
+            {
+                foreach (var option in SummonerStartingState.Openings(level))
+                    if (ImGui.Selectable(SummonerOpeningName(option), option == opening)) opening = option;
+                ImGui.EndCombo();
+            }
+        }
+
+        var trance = level >= 6 ? Slider(level >= 70 ? "Demi time remaining" : "Trance time remaining",
+            draft.TranceSeconds, SummonerRotation.TranceDurationSeconds, format: "%d s",
+            tooltip: "Seconds left in the active demi, Dreadwyrm Trance, or Aethercharge. Zero starts outside the window. " +
+                "An active window grants the unlocked arcanum. Set recasts and carry-in buffs separately.") : 0;
+
+        var element = trance > 0 ? null : draft.Element;
+        if (level >= 6)
+        {
+            ImGui.BeginDisabled(trance > 0);
+            var open = ImGui.BeginCombo("Elemental attunement", SummonerElementName(element));
+            JobPresetHelp.Tooltip("Start after an elemental summon with its Gemshine and Precious Brilliance spells available. " +
+                "The matching arcanum was already spent and Carbuncle has returned.");
+            if (open)
+            {
+                if (ImGui.Selectable("None", element == null)) element = null;
+                foreach (var option in Enum.GetValues<SummonerElement>().Where(option => SummonerStartingState.ElementUnlocked(option, level)))
+                    if (ImGui.Selectable(SummonerElementName(option), element == option)) element = option;
+                ImGui.EndCombo();
+            }
+            ImGui.EndDisabled();
+        }
+
+        var carbuncle = draft.CarbuncleSummoned || trance > 0 || element != null;
+        ImGui.BeginDisabled(trance > 0 || element != null);
+        ImGui.Checkbox("Carbuncle summoned", ref carbuncle);
+        JobPresetHelp.Tooltip("Start with Carbuncle already summoned. While a demi is active, Carbuncle returns when the timer ends.");
+        ImGui.EndDisabled();
+
+        var stacks = 0;
+        var attunementTime = 0;
+        if (element is { } attuned)
+        {
+            var cap = SummonerStartingState.MaxAttunement(attuned);
+            stacks = Slider("Attunement stacks", element == draft.Element ? draft.AttunementStacks : cap, cap, min: 1,
+                tooltip: "How many elemental spells can still be cast from the current attunement.");
+            attunementTime = Slider("Attunement time remaining", element == draft.Element ? draft.AttunementSeconds : 30, 30,
+                min: 1, format: "%d s", tooltip: "Seconds left before unused attunement stacks expire.");
+        }
+
+        return (draft with
+        {
+            Opening = opening, TranceSeconds = trance, CarbuncleSummoned = carbuncle, Element = element,
+            AttunementStacks = stacks, AttunementSeconds = attunementTime,
+            RubyArcanum = DrawArcanum("Ruby Arcanum", "Ifrit", draft.RubyArcanum, SummonerElement.Fire),
+            TopazArcanum = DrawArcanum("Topaz Arcanum", "Titan", draft.TopazArcanum, SummonerElement.Earth),
+            EmeraldArcanum = DrawArcanum("Emerald Arcanum", "Garuda", draft.EmeraldArcanum, SummonerElement.Wind),
+        }).Normalize(level);
+
+        bool DrawArcanum(string label, string pet, bool ready, SummonerElement arcanum)
+        {
+            if (!SummonerStartingState.ElementUnlocked(arcanum, level)) return false;
+            ready = trance > 0 || (ready && element != arcanum);
+            ImGui.BeginDisabled(trance > 0 || element == arcanum);
+            ImGui.Checkbox(label, ref ready);
+            JobPresetHelp.Tooltip($"Carry in an unused arcanum for {pet}'s elemental summon. A carried-in attunement has already spent its own arcanum.");
+            ImGui.EndDisabled();
+            return ready;
+        }
+    }
+
+    private static string SummonerOpeningName(SummonerOpening opening) => opening switch
+    {
+        SummonerOpening.Bahamut => "Bahamut",
+        SummonerOpening.Phoenix => "Phoenix",
+        SummonerOpening.SolarBahamut => "Solar Bahamut (first)",
+        SummonerOpening.SecondSolarBahamut => "Solar Bahamut (second)",
+        _ => "Default for level",
+    };
+
+    private static string SummonerElementName(SummonerElement? element) => element switch
+    {
+        SummonerElement.Fire => "Fire (Ruby)", SummonerElement.Earth => "Earth (Topaz)",
+        SummonerElement.Wind => "Wind (Emerald)", _ => "None",
+    };
 
     private static BlackMageStartingPhase DrawPhase(BlackMageStartingPhase phase, int ranks)
     {
