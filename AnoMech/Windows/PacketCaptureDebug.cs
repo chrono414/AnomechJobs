@@ -75,6 +75,7 @@ internal sealed unsafe class PacketCaptureDebug : IDisposable
     public void Draw()
     {
         ImGui.TextUnformatted("Packet capture (every received zone packet, incl. ones replays skip)");
+        ImGui.TextUnformatted("Also traces player actions and simulated statuses during the Kefka opener.");
         ImGui.Separator();
         if (writer == null)
         {
@@ -180,16 +181,24 @@ internal sealed unsafe class PacketCaptureDebug : IDisposable
         lastPositionMs = -PositionIntervalMs;
         packets = 0;
         clock.Restart();
+        KefkaActionTrace.WriteLine = WriteActionTrace;
         hook.Enable();
     }
 
     private void Stop()
     {
+        KefkaActionTrace.WriteLine = null;
         hook.Disable();
         writer?.Flush();
         writer?.Dispose();
         writer = null;
         clock.Stop();
+    }
+
+    private void WriteActionTrace(string line)
+    {
+        try { writer?.WriteLine($"{clock.ElapsedMilliseconds} {line}"); }
+        catch (IOException e) { Plugin.Log.Error(e, "[PacketCapture] action trace write failed"); }
     }
 
     private void OnReceivePacket(PacketDispatcher* self, uint targetId, byte* packet)

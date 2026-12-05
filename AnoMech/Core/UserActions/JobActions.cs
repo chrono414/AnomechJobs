@@ -476,6 +476,9 @@ internal static unsafe class JobActions
 
         // RDM — all flat: mana is "Additional Effect", never combo-gated
         [37004] = [Gauge(RdmWhite, 2), Gauge(RdmBlack, 2)],   // Jolt III
+        [7524]  = [Gauge(RdmWhite, 2), Gauge(RdmBlack, 2)],   // Jolt II
+        [7503]  = [Gauge(RdmWhite, 2), Gauge(RdmBlack, 2)],   // Jolt
+        [7509]  = [Gauge(RdmWhite, 3), Gauge(RdmBlack, 3)],   // Scatter
         [37006] = [Gauge(RdmWhite, 3), Gauge(RdmBlack, 3)],   // Grand Impact
         [16526] = [Gauge(RdmWhite, 3), Gauge(RdmBlack, 3)],   // Impact
         [7511]  = [Gauge(RdmWhite, 5)],                       // Verstone
@@ -488,8 +491,8 @@ internal static unsafe class JobActions
         [7525]  = [Gauge(RdmBlack, 11), Gauge(RdmManaStacks, -3), Random(0.2f, Status(1234, 30f))],   // Verflare (+11 B, -3 stacks, 20% Verfire Ready)
         [16530] = [Gauge(RdmWhite, 4), Gauge(RdmBlack, 4)],   // Scorch
         [25858] = [Gauge(RdmWhite, 4), Gauge(RdmBlack, 4)],   // Resolution
-        [7505]  = [Random(0.5f, Status(1234, 30f))],   // Verthunder → Verfire Ready (50%)
-        [7507]  = [Random(0.5f, Status(1235, 30f))],   // Veraero → Verstone Ready (50%)
+        [7505]  = [Gauge(RdmBlack, 6), Random(0.5f, Status(1234, 30f))],   // Verthunder
+        [7507]  = [Gauge(RdmWhite, 6), Random(0.5f, Status(1235, 30f))],   // Veraero
         [7518]  = [Status(1238, 20f), Unlocks(37006, Status(3877, 30f))],  // Acceleration + Grand Impact Ready
         [7520]  = [Status(1239, 20f), Unlocks(37005, Status(3876, 30f))],  // Embolden + Thorned Flourish
         [7521]  = [Status(1971, 30f), Status(3875, 30f, 3), Unlocks(37007, Status(3878, 30f))], // Manafication → range + Magicked Swordplay (3 stk) + Prefulgence Ready
@@ -593,6 +596,7 @@ internal static unsafe class JobActions
         [36950] = [Status(2513, 30f)],                      // Fire's Reply → Formless Fist
         [25764] = [Status(2513, 30f)],                      // Masterful Blitz → Formless Fist
         [25765] = [Status(2513, 30f)], [25768] = [Status(2513, 30f)], [25769] = [Status(2513, 30f)], [36948] = [Status(2513, 30f)], // resolved blitz finishers → Formless Fist
+        [3545]  = [Status(2513, 30f)], [25882] = [Status(2513, 30f)], [3543] = [Status(2513, 30f)], // Elixir Field, Flint Strike, Tornado Kick
         [7394]  = [Status(3841, 30f)],   // Riddle of Earth → Earth's Rumination
         [36940] = [Gauge(MnkChakra, 1)], [36941] = [Gauge(MnkChakra, 1)], [36942] = [Gauge(MnkChakra, 1)], [36943] = [Gauge(MnkChakra, 1)], // Meditation opens 1 Chakra
         [56] = [Status(107, 30f)], [66] = [Status(107, 30f)], [36947] = [Status(107, 30f)], [70] = [Status(107, 30f)],       // Opo-opo Form
@@ -602,7 +606,10 @@ internal static unsafe class JobActions
         // BRD
         [16495] = [Random(0.35f, Status(3861, 30f))],     // Burst Shot → Hawk's Eye (35%)
         [3560]  = [Random(0.35f, Status(3861, 30f))],     // Iron Jaws → Hawk's Eye (35%)
-        [7406]  = [Random(0.35f, Status(3861, 30f))], [7407] = [Random(0.35f, Status(3861, 30f))], [25783] = [Random(0.35f, Status(3861, 30f))], // Caustic Bite/Stormbite/Ladonsbite → Hawk's Eye (35%)
+        [7406]  = [EnemyStatus(1200, 45f), Random(0.35f, Status(3861, 30f))],   // Caustic Bite
+        [7407]  = [EnemyStatus(1201, 45f), Random(0.35f, Status(3861, 30f))],   // Stormbite
+        [100]   = [EnemyStatus(124, 45f)], [113] = [EnemyStatus(129, 45f)],     // Venomous Bite / Windbite
+        [25783] = [Random(0.35f, Status(3861, 30f))],                          // Ladonsbite
         [107]   = [Status(1407, 10f), Status(3862, 30f)], // Barrage → Barrage + Resonant Arrow Ready
         [16496] = [Status(2692, 10f)],                    // Apex Arrow → Blast Arrow Ready
         [25785] = [Status(2722, 20f), Status(3863, 30f)], // Radiant Finale → Radiant Finale + Radiant Encore Ready
@@ -709,6 +716,7 @@ internal static unsafe class JobActions
         [1870] = [ActionId(90)], [3845] = [ActionId(36953)], [3844] = [ActionId(7400)], [3846] = [ActionId(36956)],
         // MNK
         [2513] = [AnyWeaponskill()], [3843] = [ActionId(36950)], [3842] = [ActionId(36949)], [3841] = [ActionId(36944)],
+        [107] = [AnyWeaponskill()], [108] = [AnyWeaponskill()], [109] = [AnyWeaponskill()],
         // NIN
         [3851] = [ActionId(36961)], [2690] = [ActionId(25777), ActionId(25778)], [2689] = [ActionId(7402), ActionId(36960)],
         [2723] = [ActionId(25774)], [3850] = [ActionId(36959), ActionId(36960)], [3848] = [ActionId(36958), ActionId(2258), ActionId(16489)],
@@ -730,6 +738,7 @@ internal static unsafe class JobActions
         // BRD
         [3861] = [ActionId(7409), ActionId(16494), ActionId(36974)], [1407] = [ActionId(7409), ActionId(16494), ActionId(36974)],
         [3862] = [ActionId(36976)], [2692] = [ActionId(25784)], [3863] = [ActionId(36977)], [3137] = [ActionId(7404)],
+        [2216] = [ActionId(114), ActionId(116)], [2217] = [ActionId(3559), ActionId(116)], [2218] = [ActionId(3559), ActionId(114)],
         // BLM
         [165] = [ActionId(152)], [3870] = [ActionId(36986), ActionId(36987), ActionId(153), ActionId(7420), ActionId(144), ActionId(7447)],
         // SMN

@@ -242,8 +242,14 @@ public sealed unsafe class UserActions : IUserActions
 
     private void ResolveAction(LocalActionExecution action)
     {
+#if DEBUG
+        KefkaActionTrace.Record("resolve-before", action, includeStatuses: true);
+#endif
         Acted?.Invoke(new PlayerAction(PlayerActionStep.Resolved, action.Type, action.ActionId, action.TargetId));
         foreach (var handler in handlers) if (Runs(handler)) handler.OnAction(action);
+#if DEBUG
+        KefkaActionTrace.Record("resolve-after", action, includeStatuses: true);
+#endif
     }
 
     public void Dispose()

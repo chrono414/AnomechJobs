@@ -12,6 +12,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.System.Input;
 using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Core.Native.Implementations;
 
@@ -272,6 +273,8 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
         ScanAndLogActiveStatuses();
     }
 
+    private (uint ActionId, ushort Sequence)? autoTargetAttempt;
+
     private bool UseActionDetour(ActionManager* self, ActionType actionType, uint actionId, ulong targetId, uint extraParam, ActionManager.UseActionMode mode, uint comboRouteId, bool* outOptAreaTargeted)
     {
         RecordRecentAction(actionId, actionType);
@@ -280,14 +283,33 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
         var ran = actionType == ActionType.Action ? self->GetAdjustedActionId(actionId) : actionId;
         var beforeSequence = self->LastUsedActionSequence;
         var origin = Plugin.ObjectTable.LocalPlayer?.Position;
-        var result = useActionHook.Original(self, actionType, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted);
+        var mayAutoTarget = CanStartAutoTarget(actionType, targetId);
+        var previousAttempt = autoTargetAttempt;
+        autoTargetAttempt = mayAutoTarget ? (ran, beforeSequence) : null;
+        bool result;
+        try
+        {
+            result = useActionHook.Original(self, actionType, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted);
+        }
+        finally
+        {
+            autoTargetAttempt = previousAttempt;
+        }
         var afterSequence = self->LastUsedActionSequence;
         if (result)
         {
             actionUsedSincePoll = true;
             // A successful press may only have added an entry to the queue.
             if (afterSequence != beforeSequence)
-                ActionExecuted?.Invoke(new LocalActionExecution(actionType, ran, targetId, null, afterSequence) { Origin = origin });
+            {
+                var resolvedTarget = mayAutoTarget && (outOptAreaTargeted == null || !*outOptAreaTargeted)
+                    ? ResolveAutoTarget(ran, targetId) : targetId;
+                var execution = new LocalActionExecution(actionType, ran, resolvedTarget, null, afterSequence) { Origin = origin };
+#if DEBUG
+                UserActions.KefkaActionTrace.Record("UseAction", execution, inputTargetId: targetId);
+#endif
+                ActionExecuted?.Invoke(execution);
+            }
         }
         return result;
     }
@@ -298,14 +320,46 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
         Vector3? executedLocation = location == null ? null : *location;
         var beforeSequence = self->LastUsedActionSequence;
         var origin = Plugin.ObjectTable.LocalPlayer?.Position;
+        // UseAction can select an enemy before it calls UseActionLocation, which reports first.
+        var mayAutoTarget = actionType == ActionType.Action && IsUnsetTarget(targetId) &&
+            (autoTargetAttempt == (ran, beforeSequence) || CanStartAutoTarget(actionType, targetId));
         var result = useActionLocationHook.Original(self, actionType, actionId, targetId, location, extraParam, a7);
         var afterSequence = self->LastUsedActionSequence;
         if (result)
         {
             actionUsedSincePoll = true;
             if (afterSequence != beforeSequence)
-                ActionExecuted?.Invoke(new LocalActionExecution(actionType, ran, targetId, executedLocation, afterSequence) { Origin = origin });
+            {
+                var resolvedTarget = mayAutoTarget ? ResolveAutoTarget(ran, targetId) : targetId;
+                var execution = new LocalActionExecution(actionType, ran, resolvedTarget, executedLocation, afterSequence) { Origin = origin };
+#if DEBUG
+                UserActions.KefkaActionTrace.Record("UseActionLocation", execution, inputTargetId: targetId);
+#endif
+                ActionExecuted?.Invoke(execution);
+            }
         }
         return result;
+    }
+
+    private static bool IsUnsetTarget(ulong targetId) => targetId is 0 or 0xE0000000;
+
+    private static bool CanStartAutoTarget(ActionType type, ulong targetId) =>
+        type == ActionType.Action && IsUnsetTarget(targetId) &&
+        Plugin.Game?.World.Map.IsInInstance == true &&
+        Plugin.TargetManager.Target == null && Plugin.TargetManager.SoftTarget == null;
+
+    private static ulong ResolveAutoTarget(uint actionId, ulong targetId)
+    {
+        if (Plugin.Game is not { } game || Plugin.TargetManager.Target is not { } target ||
+            Plugin.TargetManager.SoftTarget != null ||
+            Natives.Data.Action(actionId) is not
+                { CastType: CastType.SingleTarget, CanTargetHostile: true, CanTargetSelf: false,
+                  CanTargetParty: false, TargetArea: false })
+            return targetId;
+
+        var selected = target.GameObjectId;
+        return game.World.Children.OfType<SimEnemy>().Any(enemy =>
+            enemy.IsActive && enemy.Targetable && !enemy.Dead && enemy.SpawnConfig.IsHostile &&
+            (ulong)enemy.GameObjectId == selected) ? selected : targetId;
     }
 }

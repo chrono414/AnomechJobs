@@ -54,6 +54,7 @@ internal sealed class JobActionHandler : IUserActionHandler
         17209 => 3864,         // Hypercharged
         24394 => 3905,         // Ideal Host
         34626 => 3671,         // Ready to Reawaken
+        7527 or 7528 or 7529 or 45960 or 45961 or 45962 or 7530 or 37002 or 37003 => 3875, // Magicked Swordplay
         _ => 0,
     };
 
