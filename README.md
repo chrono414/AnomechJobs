@@ -4,7 +4,7 @@
 This is an alternate vibecoded (aka I've not read the code) version of the original anomech. AnomechJobs extends AnoMech with job rotation simulation, configurable starting presets, and additional Dancing Mad (Ultimate) P5 practice.
 
 Added:
-- Full job rotations and starting state preset implementations for PLD, WAR, SGE, WHM, BLM, MCH, VPR, RPR
+- Full job rotations and starting state preset implementations for PLD, WAR, SGE, WHM, BLM, MCH, VPR, RPR, SMN, DNC
 - DMU P5 Maddening Orchestra with 3 different party placement options
 - DMU Full P5
 - Lvl 100 dummy scenario
